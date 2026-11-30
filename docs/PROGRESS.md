@@ -1,3 +1,5 @@
+> Historical v1 implementation notes. Compact v2 is the current production architecture; use COMPACT_FORMAT.md, STORAGE_AUDIT.md and REAL_BUILD_COMMANDS.md. Retired estimates and JSON production instructions below are not current build guidance.
+
 > 2026-11-30 update: real-data configuration, full ALY scope reconciliation, streaming builder/validator and ZIP64 support are now implemented. The snapshot below records the initial implementation; see REAL_DATA_INTEGRATION.md, REAL_BUILD_COMMANDS.md and REAL_VALIDATION.md for current status. Real inputs remain server-local, so actual union reconciliation awaits the documented server run.
 
 # Progress and release gates

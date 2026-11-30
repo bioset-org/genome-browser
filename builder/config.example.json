@@ -8,27 +8,92 @@
       "id": "ATH",
       "name": "Arabidopsis thaliana",
       "assembly": "GCF_000001735.4_TAIR10.1 (verify sequence identity)",
-      "fasta": "../../results/repeats/thaliana/genome.fasta",
+      "fasta": "/root/projects/kmeromics/results/repeats/thaliana/genome.fasta",
       "expected_length": 119146348,
       "aliases": {},
       "sources": [
-        {"id": "periodic", "path": "../../results/genome_structure/periodicity_map/family_map/periodic_family_segments.tsv", "format": "tsv", "coordinates": "0-based-half-open", "species_filter": "ATH", "role": "structure", "method": "existing periodic-family mapping; preserve source status", "pipeline_version": "REQUIRED", "columns": {"family": "family_id", "label": "segment_id"}, "fixed": {"structural_class": "periodic"}},
-        {"id": "crossmap", "path": "../../results/genome_structure/repeat_family_crossmap/mapped_family_loci.tsv.gz", "format": "tsv", "coordinates": "0-based-half-open", "species_filter": "ATH", "role": "structure", "method": "draft homology loci; not biological TE copies", "pipeline_version": "REQUIRED", "columns": {"family": "family_id"}, "fixed": {"structural_class": "draft_homology"}},
-        {"id": "reference-genes", "path": "../../reference/orthology/thaliana/GCF_000001735.4_TAIR10.1_genomic.gff.gz", "format": "gff3", "coordinates": "1-based-inclusive", "role": "annotation", "method": "reference GFF3", "pipeline_version": "REQUIRED"},
-        {"id": "repeatmasker", "path": "../../results/repeats/masked/thaliana/genome.fasta.out", "format": "repeatmasker", "coordinates": "1-based-inclusive", "role": "annotation", "method": "original combined-library RepeatMasker", "pipeline_version": "REQUIRED"},
-        {"id": "exact-k21", "path": "../../results/genome_structure/exact_atlas/k21/evidence_intervals.tsv.gz", "format": "flags", "coordinates": "0-based-half-open", "species_filter": "ATH", "role": "evidence", "method": "canonical k21 occurrence evidence; not biological families", "pipeline_version": "REQUIRED", "flags": {"own_ge2": "k21_own_ge2", "other_ge1": "k21_other_ge1"}}
+        {
+          "id": "periodic",
+          "path": "/root/projects/kmeromics/results/genome_structure/periodicity_map/family_map/periodic_family_segments.tsv",
+          "format": "tsv",
+          "coordinates": "0-based-half-open",
+          "species_filter": "ATH",
+          "role": "structure",
+          "method": "existing periodic-family mapping; preserve source status",
+          "pipeline_version": "REQUIRED",
+          "columns": {
+            "family": "family_id",
+            "label": "segment_id"
+          },
+          "fixed": {
+            "structural_class": "periodic"
+          }
+        },
+        {
+          "id": "crossmap",
+          "path": "/root/projects/kmeromics/results/genome_structure/repeat_family_crossmap/mapped_family_loci.tsv.gz",
+          "format": "tsv",
+          "coordinates": "0-based-half-open",
+          "species_filter": "ATH",
+          "role": "structure",
+          "method": "draft homology loci; not biological TE copies",
+          "pipeline_version": "REQUIRED",
+          "columns": {
+            "family": "family_id"
+          },
+          "fixed": {
+            "structural_class": "draft_homology"
+          }
+        },
+        {
+          "id": "reference-genes",
+          "path": "/root/projects/kmeromics/reference/orthology/thaliana/GCF_000001735.4_TAIR10.1_genomic.gff.gz",
+          "format": "gff3",
+          "coordinates": "1-based-inclusive",
+          "role": "annotation",
+          "method": "reference GFF3",
+          "pipeline_version": "REQUIRED"
+        },
+        {
+          "id": "repeatmasker",
+          "path": "/root/projects/kmeromics/results/repeats/masked/thaliana/genome.fasta.out",
+          "format": "repeatmasker",
+          "coordinates": "1-based-inclusive",
+          "role": "annotation",
+          "method": "original combined-library RepeatMasker",
+          "pipeline_version": "REQUIRED"
+        },
+        {
+          "id": "exact-k21",
+          "path": "/root/projects/kmeromics/results/genome_structure/exact_atlas/k21/evidence_intervals.tsv.gz",
+          "format": "flags",
+          "coordinates": "0-based-half-open",
+          "species_filter": "ATH",
+          "role": "evidence",
+          "method": "canonical k21 occurrence evidence; not biological families",
+          "pipeline_version": "REQUIRED",
+          "flags": {
+            "own_ge2": "k21_own_ge2",
+            "other_ge1": "k21_other_ge1"
+          }
+        }
       ]
     },
     {
       "id": "ALY",
       "name": "Arabidopsis lyrata",
       "assembly": "GCA_944990045.1_MN47_v2 (verify sequence identity and primary scaffold accessions)",
-      "fasta": "../../reference/lyrata2.fasta",
+      "fasta": "/root/projects/kmeromics/reference/lyrata2.fasta",
       "expected_length": 208560963,
-      "chromosomes": ["REPLACE_WITH_VERIFIED_PRIMARY_ACCESSIONS"],
+      "chromosomes": [
+        "REPLACE_WITH_VERIFIED_PRIMARY_ACCESSIONS"
+      ],
       "aliases": {},
       "sources": []
     }
   ],
-  "expected_coverage": []
+  "expected_coverage": [],
+  "engine": "compact",
+  "research_root": "/root/projects/kmeromics",
+  "note": "Incomplete template. Generate a complete inventory-derived config with prepare_real.py; default operation is a measured subset only."
 }

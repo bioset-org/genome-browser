@@ -7,9 +7,13 @@ import math
 from pathlib import Path
 
 
-def validate(root,scratch_dir=None):
+def validate(root,scratch_dir=None,config=None):
     root=Path(root)
     m=json.loads((root/'manifest.json').read_text())
+    if m['schema_version']=='2.0.0':
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('compact_validation',Path(__file__).with_name('validate_compact.py'));module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module.validate(root,config)
     if m['schema_version']=='1.1.0':
         import importlib.util
         spec=importlib.util.spec_from_file_location('disk_validator',Path(__file__).with_name('validate_disk.py'))
@@ -102,7 +106,7 @@ def validate(root,scratch_dir=None):
                 authority=json.loads((root/'validation.json').read_text())['authority'])
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('package',type=Path);p.add_argument('--report',type=Path);p.add_argument('--scratch-dir',type=Path);a=p.parse_args()
-    result=validate(a.package,a.scratch_dir);text=json.dumps(result,indent=2)+'\n'
+    p=argparse.ArgumentParser();p.add_argument('package',type=Path);p.add_argument('--report',type=Path);p.add_argument('--scratch-dir',type=Path);p.add_argument('--config',type=Path);a=p.parse_args()
+    result=validate(a.package,a.scratch_dir,a.config);text=json.dumps(result,indent=2)+'\n'
     if a.report:a.report.write_text(text)
     print(text);raise SystemExit(0 if result['passed'] else 1)

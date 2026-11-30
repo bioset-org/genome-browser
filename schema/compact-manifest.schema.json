@@ -1,0 +1,18 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"Genome Browser compact schema 2.0.0",
+ "type":"object",
+ "required":["schema_version","dataset_version","subset","coordinate_system","species","tracks","references","dictionaries","profiles","source_hashes","coverage_regions"],
+ "properties":{
+  "schema_version":{"const":"2.0.0"},
+  "coordinate_system":{"const":"0-based-half-open"},
+  "subset":{"type":"boolean"},
+  "species":{"type":"array","minItems":1},
+  "tracks":{"type":"array","items":{"type":"object","required":["id","species","source","fields","chunks","source_sha256","derived_fields"]}},
+  "dictionaries":{"type":"object","required":["labels","values"]},
+  "references":{"type":"object","additionalProperties":{"type":"object","required":["size","part_size","parts","sequences","index_bytes"],"properties":{"format":{"const":"UCSC twoBit v0"},"part_size":{"type":"integer","minimum":1}}}},
+  "profiles":{"type":"object"},
+  "source_hashes":{"type":"object"},
+  "coverage_regions":{"type":"object"}
+ }
+}

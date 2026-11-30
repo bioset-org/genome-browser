@@ -29,13 +29,13 @@ def prepare(inventory,root):
                     pipeline_version=provenance,method='Existing research result; no classification thresholds changed',**kwargs)
         if row.get('sha256'):result['expected_sha256']=row['sha256']
         return result
-    cfg=dict(engine='disk',dataset_version='ath-aly-preliminary-2026-11-30',synthetic=False,
+    cfg=dict(engine='compact',dataset_version='ath-aly-preliminary-2026-11-30',synthetic=False,
              license='RESEARCH PREVIEW: source-data redistribution permissions are unverified; this notice grants no redistribution license.',
              attribution='kmeromics preliminary research; ATH TAIR10.1 / GCF_000001735.4; ALY MN47_v2 / GCA_944990045.1; original combined-library RepeatMasker annotations. Source execution/library versions remain to be confirmed.',
              redistribution_status='not cleared for public data publication',
              inventory_provenance=dict(generated_utc=inventory['generated_utc'],repository_commit=inventory['repository_commit'],available_sources=sum(bool(r['available']) for r in inventory['inputs']),expected_sources=len(inventory['inputs'])),
              classification_basis='Release-relative known OR independent from the exhaustive annotated_overlay. Periodic, monomer and draft homology remain distinct structural layers; exact and recovery evidence never enter this classified union.',
-             resources=dict(minimum_free_gib=25,sqlite_cache_mib=64,workers=1),species=[],coverage_assertions=[],historical_assertions=[],excluded_inputs=[])
+             research_root=str(root),resources=dict(sqlite_cache_mib=32,workers=1,distribution_target_bytes=1000000000),species=[],coverage_assertions=[],historical_assertions=[],excluded_inputs=[])
     for sp,label in [('ATH','ATH sequence'),('ALY','ALY sequence')]:
         seqs=rows[label].get('reference_inventory',[])
         if not seqs:raise ValueError('Full FASTA inventory required: run discovery --reference-inventory')

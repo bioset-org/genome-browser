@@ -1,3 +1,5 @@
+> Historical v1 implementation notes. Compact v2 is the current production architecture; use COMPACT_FORMAT.md, STORAGE_AUDIT.md and REAL_BUILD_COMMANDS.md. Retired estimates and JSON production instructions below are not current build guidance.
+
 # Real-integration implementation validation, 2026-11-30
 
 These checks use artificial source-shaped fixtures. The real research files remain on `/root/projects/kmeromics/` and have not been processed in Codex Cloud. Actual research-statistic agreement will be reported by the server build, not asserted from the inventory's truncated samples.

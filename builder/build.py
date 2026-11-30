@@ -44,6 +44,7 @@ def tsv_rows(stream, path, with_line_numbers=False):
         ) from error
 
 
+
 def digest(path):
     h = hashlib.sha256()
     with open(path, 'rb') as f:
@@ -155,6 +156,12 @@ def build(config_path, output):
     cfg = json.loads(config_path.read_text())
     if not all(isinstance(cfg.get(k),str) and cfg[k].strip() for k in ('dataset_version','license','attribution')):
         raise ValueError('Dataset version, license and attribution are required')
+    if cfg.get('engine')=='compact':
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('compact_dispatch',Path(__file__).with_name('compact.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+        return m.build(config_path,output)
+    if cfg.get('engine')=='disk' and not cfg.get('synthetic',False):
+        raise ValueError('Legacy JSON real-data builds are disabled. Use the compact measured subset workflow.')
     if cfg.get('engine')=='disk':
         import importlib.util
         spec=importlib.util.spec_from_file_location('genome_map_disk',Path(__file__).with_name('disk_build.py'))
@@ -425,8 +432,8 @@ def package(data, destination):
                 entries[prefix+'/'+p.relative_to(directory).as_posix()]=p
     entries['README.md']=Path(__file__).resolve().parents[1]/'README.md'
     entries['APPLICATION_LICENSE.txt']=Path(__file__).resolve().parents[1]/'LICENSE'
-    needed=sum(p.stat().st_size for p in entries.values())+len(entries)*512+1024**3
-    if shutil.disk_usage(destination.parent).free<needed:raise ValueError('Insufficient free space for archive plus 1 GiB headroom')
+    needed=sum(p.stat().st_size for p in entries.values())+len(entries)*512+64*1024**2
+    if shutil.disk_usage(destination.parent).free<needed:raise ValueError('Insufficient free space for archive plus 64 MiB headroom')
     with tempfile.TemporaryDirectory(prefix='map-package-',dir=destination.parent) as temporary:
         archive=Path(temporary)/'release.zip'
         with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_STORED,allowZip64=True) as z:

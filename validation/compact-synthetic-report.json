@@ -1,0 +1,232 @@
+{
+  "real_data": false,
+  "storage": {
+    "allocated_bytes": 2437120,
+    "allocated_categories": {
+      "dictionaries": 270336,
+      "intervals": 286720,
+      "iupac": 4096,
+      "metadata": 188416,
+      "other": 81920,
+      "profiles": 290816,
+      "reference": 57344,
+      "reference-masks": 12288,
+      "search": 1245184
+    },
+    "categories": {
+      "dictionaries": 245244,
+      "intervals": 231421,
+      "iupac": 94,
+      "metadata": 112510,
+      "other": 68766,
+      "profiles": 3417,
+      "reference": 50195,
+      "reference-masks": 32,
+      "search": 484759
+    },
+    "directory_allocated_bytes": 1810432,
+    "files": 413,
+    "resolutions": {
+      "1000": 1434,
+      "10000": 1049,
+      "100000": 866,
+      "1000000": 34,
+      "500000": 34
+    },
+    "total_bytes": 1196438,
+    "tracks": {
+      "0": {
+        "intervals": 57,
+        "metadata": 37
+      },
+      "1": {
+        "intervals": 55,
+        "metadata": 39
+      },
+      "2": {
+        "intervals": 58,
+        "metadata": 39
+      },
+      "3": {
+        "intervals": 230831,
+        "metadata": 112167
+      },
+      "4": {
+        "intervals": 95,
+        "metadata": 32
+      },
+      "5": {
+        "intervals": 58,
+        "metadata": 40
+      },
+      "6": {
+        "intervals": 56,
+        "metadata": 41
+      },
+      "7": {
+        "intervals": 59,
+        "metadata": 41
+      },
+      "8": {
+        "intervals": 57,
+        "metadata": 41
+      },
+      "9": {
+        "intervals": 95,
+        "metadata": 33
+      }
+    }
+  },
+  "source_counts": [
+    {
+      "full_metadata_bytes": 110,
+      "full_records": 1,
+      "measured_interval_bytes": 57,
+      "measured_metadata_id_bytes": 37,
+      "projected_interval_bytes": 57,
+      "projected_metadata_id_bytes": 37,
+      "source": "periodic",
+      "species": "ATH",
+      "subset_metadata_bytes": 110,
+      "subset_records": 1,
+      "track": 0
+    },
+    {
+      "full_metadata_bytes": 117,
+      "full_records": 1,
+      "measured_interval_bytes": 55,
+      "measured_metadata_id_bytes": 39,
+      "projected_interval_bytes": 55,
+      "projected_metadata_id_bytes": 39,
+      "source": "monomer",
+      "species": "ATH",
+      "subset_metadata_bytes": 117,
+      "subset_records": 1,
+      "track": 1
+    },
+    {
+      "full_metadata_bytes": 116,
+      "full_records": 1,
+      "measured_interval_bytes": 58,
+      "measured_metadata_id_bytes": 39,
+      "projected_interval_bytes": 58,
+      "projected_metadata_id_bytes": 39,
+      "source": "homology",
+      "species": "ATH",
+      "subset_metadata_bytes": 116,
+      "subset_records": 1,
+      "track": 2
+    },
+    {
+      "full_metadata_bytes": 5500000,
+      "full_records": 50000,
+      "measured_interval_bytes": 230831,
+      "measured_metadata_id_bytes": 112167,
+      "projected_interval_bytes": 230831,
+      "projected_metadata_id_bytes": 112167,
+      "source": "gene",
+      "species": "ATH",
+      "subset_metadata_bytes": 5500000,
+      "subset_records": 50000,
+      "track": 3
+    },
+    {
+      "full_metadata_bytes": 294,
+      "full_records": 7,
+      "measured_interval_bytes": 95,
+      "measured_metadata_id_bytes": 32,
+      "projected_interval_bytes": 95,
+      "projected_metadata_id_bytes": 32,
+      "source": "accounting",
+      "species": "ATH",
+      "subset_metadata_bytes": 294,
+      "subset_records": 7,
+      "track": 4
+    },
+    {
+      "full_metadata_bytes": 112,
+      "full_records": 1,
+      "measured_interval_bytes": 58,
+      "measured_metadata_id_bytes": 40,
+      "projected_interval_bytes": 58,
+      "projected_metadata_id_bytes": 40,
+      "source": "periodic",
+      "species": "ALY",
+      "subset_metadata_bytes": 112,
+      "subset_records": 1,
+      "track": 5
+    },
+    {
+      "full_metadata_bytes": 119,
+      "full_records": 1,
+      "measured_interval_bytes": 56,
+      "measured_metadata_id_bytes": 41,
+      "projected_interval_bytes": 56,
+      "projected_metadata_id_bytes": 41,
+      "source": "monomer",
+      "species": "ALY",
+      "subset_metadata_bytes": 119,
+      "subset_records": 1,
+      "track": 6
+    },
+    {
+      "full_metadata_bytes": 118,
+      "full_records": 1,
+      "measured_interval_bytes": 59,
+      "measured_metadata_id_bytes": 41,
+      "projected_interval_bytes": 59,
+      "projected_metadata_id_bytes": 41,
+      "source": "homology",
+      "species": "ALY",
+      "subset_metadata_bytes": 118,
+      "subset_records": 1,
+      "track": 7
+    },
+    {
+      "full_metadata_bytes": 104,
+      "full_records": 1,
+      "measured_interval_bytes": 57,
+      "measured_metadata_id_bytes": 41,
+      "projected_interval_bytes": 57,
+      "projected_metadata_id_bytes": 41,
+      "source": "gene",
+      "species": "ALY",
+      "subset_metadata_bytes": 104,
+      "subset_records": 1,
+      "track": 8
+    },
+    {
+      "full_metadata_bytes": 308,
+      "full_records": 7,
+      "measured_interval_bytes": 95,
+      "measured_metadata_id_bytes": 33,
+      "projected_interval_bytes": 95,
+      "projected_metadata_id_bytes": 33,
+      "source": "accounting",
+      "species": "ALY",
+      "subset_metadata_bytes": 308,
+      "subset_records": 7,
+      "track": 9
+    }
+  ],
+  "selected_sequence_bp": 200006,
+  "peak_temporary_bytes": 24681873,
+  "peak_temporary_allocated_bytes": 27738112,
+  "peak_rss_mib": 63.5390625,
+  "elapsed_seconds": 5.650334735000797,
+  "total_elapsed_seconds": 9.867028016000404,
+  "subset_archive_bytes": 1449155,
+  "validation": {
+    "against_sources": true,
+    "checks": 373877,
+    "errors": [],
+    "manifest_sha256": "fd9bd9a50a8a18c85a1683e8356383029881ef9fdee473f31b2a8de78a0f8baa",
+    "passed": true,
+    "schema_version": "2.0.0",
+    "synthetic": true,
+    "temporary_peak_allocated_bytes": 5394432,
+    "temporary_peak_bytes": 5394432
+  },
+  "builder_sha256": "2e22e0f6b1b09c0179cf7f398b554f0f27308fdf15d3de7c0ae46f13236a6d5f",
+  "scope": "Synthetic engineering fixture: 50,000 annotation records on small artificial references; not ATH/ALY measurements or forecasts."
+}

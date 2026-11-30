@@ -6,3 +6,11 @@ build/
 dist/
 output/
 *.zip
+
+*.2bit
+*.part
+*.bin
+*.gz
+*.sqlite*
+releases/
+measurements/

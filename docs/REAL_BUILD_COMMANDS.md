@@ -1,79 +1,67 @@
-# Exact server commands for the first real map
+# Server commands: audit and measure a subset only
 
-Run on the research server, not in Codex Cloud. No data transfer to GitHub is needed. Paths assume the confirmed checkout `/root/projects/kmeromics/`. Python 3.10+ standard library is sufficient. Keep the reviewed input files stable while a build runs.
+The three directories are independent:
 
-## Pull and check disk/resources
+- Browser source: `/root/projects/genome-browser/`
+- External read-only research/source data: `/root/projects/kmeromics/`
+- Generated releases and measurements: `/root/projects/kmeromics-map-releases/`
+
+Do not start a full build. The retired 18–37 GB / 108 GB serialization model is not used for the compact workflow. These commands create a representative subset and actual measurements first.
 
 ```bash
-cd /root/projects/kmeromics
+cd /root/projects/genome-browser
 git pull --ff-only origin main
 
-KMER_MAP_RELEASE_ROOT=/root/projects/kmeromics-map-releases
-mkdir -p "$KMER_MAP_RELEASE_ROOT/reports"
+GB_RELEASE_ROOT=/root/projects/kmeromics-map-releases
+GB_SUBSET="$GB_RELEASE_ROOT/compact-subset-v2"
+GB_CONFIG=/root/projects/genome-browser/builder/real-ath-aly.preliminary.json
+mkdir -p "$GB_RELEASE_ROOT/reports"
 
-python3 genome_map/builder/plan_real.py \
-  genome_map/builder/real-ath-aly.preliminary.json \
-  --output-parent "$KMER_MAP_RELEASE_ROOT" \
-  --scan \
-  --report "$KMER_MAP_RELEASE_ROOT/reports/ath-aly-preliminary-2026-11-30-preflight.json"
-```
+python3 builder/audit_storage.py \
+  --output "$GB_RELEASE_ROOT/reports/retired-storage-model.json"
 
-The read-only scan can take several minutes: it counts the actual normalized/coalesced source records and estimates map, ZIP and temporary workspace sizes. It does not run a classifier. A nonzero exit means a required input is missing or free space is insufficient. The two unavailable single-flank sources and sampled windows are intentionally excluded. Initial minimum free space is 25 GiB; use a larger filesystem if the scan estimates more. Do not delete research inputs to make room. To relocate output, change KMER_MAP_RELEASE_ROOT to a suitable mounted storage path before the commands below.
-
-The configured `resources.minimum_free_gib` is an operational guard, not a scientific criterion. If a measured/preflight-reviewed smaller map justifies another budget, edit a copy of the config and retain that copy in the release. Do not bypass the guard without checking the estimated peak workspace and archive allocation.
-
-## Build, independently validate, then package
-
-After preflight passes, run this sequential block. It logs each stage and exits on the first failure. The 8 GiB virtual-memory ceiling is below the server's 16 GiB RAM; only one worker/process does build work. No new classification/discovery algorithm is executed.
-
-```bash
-cd /root/projects/kmeromics
-KMER_MAP_RELEASE_ROOT=/root/projects/kmeromics-map-releases
-KMER_MAP_OUTPUT="$KMER_MAP_RELEASE_ROOT/ath-aly-preliminary-2026-11-30"
-KMER_MAP_CONFIG=/root/projects/kmeromics/genome_map/builder/real-ath-aly.preliminary.json
+python3 builder/select_subset.py "$GB_CONFIG" \
+  --output "$GB_RELEASE_ROOT/reports/compact-subset-regions.json"
 
 (
   set -euo pipefail
-  ulimit -v 8388608
+  ulimit -v 4194304
+  python3 builder/measure_subset.py "$GB_CONFIG" "$GB_SUBSET" \
+    --regions "$GB_RELEASE_ROOT/reports/compact-subset-regions.json" \
+    --report "$GB_RELEASE_ROOT/reports/compact-subset-v2-measured.json" \
+    --package "$GB_SUBSET.zip" \
+    > "$GB_RELEASE_ROOT/reports/compact-subset-v2.log" 2>&1
 
-  python3 genome_map/builder/build.py build \
-    "$KMER_MAP_CONFIG" "$KMER_MAP_OUTPUT" \
-    > "$KMER_MAP_RELEASE_ROOT/reports/ath-aly-preliminary-2026-11-30-build.log" 2>&1
+  python3 validation/validate_compact.py "$GB_SUBSET" \
+    --config "$GB_CONFIG" \
+    --report "$GB_RELEASE_ROOT/reports/compact-subset-v2-validation.json"
 
-  python3 genome_map/validation/validate.py "$KMER_MAP_OUTPUT" \
-    --scratch-dir "$KMER_MAP_RELEASE_ROOT" \
-    --report "$KMER_MAP_RELEASE_ROOT/reports/ath-aly-preliminary-2026-11-30-validation.json" \
-    > "$KMER_MAP_RELEASE_ROOT/reports/ath-aly-preliminary-2026-11-30-validation.log" 2>&1
-
-  python3 genome_map/builder/build.py package \
-    "$KMER_MAP_OUTPUT" "$KMER_MAP_OUTPUT.zip" \
-    > "$KMER_MAP_RELEASE_ROOT/reports/ath-aly-preliminary-2026-11-30-package.log" 2>&1
 )
 ```
 
-Do not launch these stages concurrently on the two-core server. A build should remain within a design target below 2 GiB RAM; this full real-data peak and duration have not yet been measured. Disk I/O and interval/file counts determine runtime, potentially several hours. The optional 8 GiB limit prevents exhausting all server memory if the estimate is wrong. Synthetic stress measurements in REAL_VALIDATION.md are not a full-genome performance guarantee.
+The selector combines six relative-coordinate strata per analyzed chromosome with actual repeat-rich, gene-rich, unresolved and largest-attribute windows. It includes three unplaced ALY sequences for incomplete-scope behavior. Selection is for engineering measurements, not biological inference. Change window widths/regions explicitly if a source has no sampled records or compression rates differ substantially across strata. The source files are scanned read-only; they are not modified and their research scripts are not imported or executed.
 
-## Output locations and checks
+Python 3.10+ standard library is sufficient. One processing worker and small SQLite caches are used on the two-core/16 GB server. The optional 4 GiB address-space ceiling guards the subset operation. No 25 GiB reservation is imposed; actual free space is checked for small staging. Staging and a digest-only metadata census are measured next to the output. Temporary file peak is sampled at source/chunk checkpoints and is a lower bound on brief transient filesystem use, not an exact operating-system high-water measurement. Peak process RSS is measured by the OS. Reports keep these limits explicit.
 
-| Output | Location |
+Outputs:
+
+| Artifact | Location |
 |---|---|
-| Versioned indexed map | `/root/projects/kmeromics-map-releases/ath-aly-preliminary-2026-11-30/` |
-| Standalone ZIP | Same path with `.zip` suffix |
-| Original-source union reconciliation | Map directory `validation.json` |
-| Independent checksum/chunk/profile/sequence validation | `reports/ath-aly-preliminary-2026-11-30-validation.json` |
-| Retained exact config | Map directory `build-config.json` |
-| Manifest, scope, source checksums and exclusions | Map directory `manifest.json` |
-| Package checksums | Map directory `SHA256SUMS`; release ZIP additionally includes root `SHA256SUMS` |
-| Failed build discrepancies, if any | `/root/projects/kmeromics-map-releases/ath-aly-preliminary-2026-11-30.failure.json` |
-| Diagnostic logs and preflight estimate | `/root/projects/kmeromics-map-releases/reports/` |
+| Subset map | `$GB_SUBSET/` |
+| Offline subset application/data ZIP | `$GB_SUBSET.zip` |
+| Actual category/track/resolution storage breakdown and projections | `$GB_RELEASE_ROOT/reports/compact-subset-v2-measured.json` |
+| Independent source/sequence validation | `$GB_RELEASE_ROOT/reports/compact-subset-v2-validation.json` |
+| Build/validation log | `$GB_RELEASE_ROOT/reports/compact-subset-v2.log` |
+| Explicit regions used | `$GB_RELEASE_ROOT/reports/compact-subset-regions.json` |
 
-The builder stages its work beside the map directory, removes temporary SQLite files on completion/failure and publishes no partial map. Existing map/ZIP paths are not overwritten. Packaging writes in a temporary sibling directory and renames only after completion; ordinary exceptions remove its partial archive. After a process kill, an abandoned map-package-* temporary directory can remain; inspect it before manual cleanup and do not treat it as a release. After a failed scientific reconciliation, inspect the failure JSON and build log before changing any configuration. Source classifications and thresholds are never automatically changed.
+Existing outputs are not overwritten; choose a new suffix for another experiment. The map contains immutable scientific data and a deterministic `validation.json`; runtime measurements live only in the external `*-measured.json`, so elapsed time/RSS do not alter scientific file checksums. Read the external report before deciding on a full build. It includes measured archive bytes and process RSS through validation/packaging, and separates actual bytes from full-map projections, identifies unsampled tracks, and reports exact full-reference core/mask costs from the FASTA census. The distribution target is below 1,000,000,000 bytes; it is not claimed achieved until measured on these real sources.
 
-To verify map checksums using Linux tools:
+For direct UCSC tool use, explicitly materialize one reference outside Git (this extra copy is optional and is not included in the distributed map):
 
 ```bash
-cd /root/projects/kmeromics-map-releases/ath-aly-preliminary-2026-11-30
-sha256sum -c SHA256SUMS
+python3 builder/reference_tools.py "$GB_SUBSET" ATH "$GB_RELEASE_ROOT/subset-ATH.2bit"
 ```
 
-To use the release, extract the ZIP, open `browser/index.html`, and select the original ZIP or extracted browser/data folder. For static hosting, serve that same browser/ directory. ZIP64 is supported by the offline reader. Before declaring a research release ready, run actual HTTP/offline UI checks on a browser-capable workstation and confirm source-data redistribution licenses/library versions. Current packaging is an internal preliminary resource; public data redistribution is not yet cleared.
+No full-build command is provided here. Production full mode is explicit and requires a matching source-validated real measurement with usable sampling and projected data below 1 GB. Scientific whole-genome authority reconciliation remains a separate gate; do not publish a final map solely because an engineering projection fits. Public source-data redistribution licenses/library versions remain unverified.
+
+For separate diagnostic stages (use a new archive filename), the equivalent commands are `python3 builder/build.py build CONFIG NEW_SUBSET`, `python3 validation/validate_compact.py SUBSET --config CONFIG --report REPORT`, and `python3 builder/build.py package SUBSET NEW_ARCHIVE.zip`. The build command remains subset-only; the measurement wrapper is preferred because it selects source-informed windows and records all stages.

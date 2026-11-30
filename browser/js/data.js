@@ -31,6 +31,19 @@ window.KmerData = (() => {
       this.base = new URL(base.endsWith('/') ? base : base + '/', location.href);
       if (!/^https?:$/.test(this.base.protocol)) throw Error('For file:// use Open package ZIP or Open folder.');
     }
+    async bytes(path,a,b,signal) {
+      this.rangeCache??=new Map();
+      if(a!==undefined&&this.rangeCache.has(path))return this.rangeCache.get(path).slice(a,b).buffer;
+      const response=await fetch(new URL(safe(path),this.base),{signal,headers:a===undefined?{}:{Range:`bytes=${a}-${b-1}`}});
+      if(!response.ok)throw Error(`Missing binary file ${path}: ${response.status}`);
+      const limit=a===undefined?32*1024*1024:response.status===206?b-a:1024*1024;
+      if(response.status===206&&a!==undefined&&!String(response.headers.get('Content-Range')).startsWith(`bytes ${a}-${b-1}/`))throw Error('Invalid HTTP Content-Range');
+      const parts=[];let n=0;const reader=response.body.getReader();
+      try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>limit)throw Error('Binary response exceeded bounded read limit');parts.push(value);}}finally{await reader.cancel();}
+      const bytes=new Uint8Array(n);let at=0;for(const p of parts){bytes.set(p,at);at+=p.length;}
+      if(a!==undefined&&response.status!==206){this.rangeCache.set(path,bytes);while(this.rangeCache.size>4)this.rangeCache.delete(this.rangeCache.keys().next().value);return bytes.slice(a,b).buffer;}
+      return bytes.buffer;
+    }
     async read(path, signal) {
       const response = await fetch(new URL(safe(path), this.base), {signal});
       if (!response.ok) throw Error(`Missing package file: ${path} (${response.status})`);
@@ -50,6 +63,7 @@ window.KmerData = (() => {
         if (p.startsWith(prefix)) this.files.set(p.slice(prefix.length), file);
       }
     }
+    async bytes(path,a,b,signal){signal?.throwIfAborted();const file=this.files.get(safe(path));if(!file)throw Error('Missing local binary '+path);const result=await file.slice(a??0,b??file.size).arrayBuffer();signal?.throwIfAborted();return result;}
     async read(path, signal) {
       signal?.throwIfAborted();
       const file = this.files.get(safe(path));
@@ -103,6 +117,12 @@ window.KmerData = (() => {
       this.prefix=manifests[0].slice(0,-13);
       return this;
     }
+    async bytes(path,a,b,signal){
+      signal?.throwIfAborted();const e=this.entries.get(this.prefix+safe(path));if(!e||e.method!==0||e.flags&1)throw Error('Use a builder STORE ZIP or an extracted folder');
+      const h=new DataView(await this.file.slice(e.start,e.start+30).arrayBuffer());if(h.getUint32(0,true)!==0x04034b50)throw Error('Invalid ZIP local header');
+      const offset=e.start+30+h.getUint16(26,true)+h.getUint16(28,true);a??=0;b??=e.length;
+      if(a<0||b<a||b>e.length)throw Error('ZIP slice bounds');const result=await this.file.slice(offset+a,offset+b).arrayBuffer();signal?.throwIfAborted();return result;
+    }
     async read(path,signal) {
       signal?.throwIfAborted();
       const e=this.entries.get(this.prefix+safe(path));
@@ -131,6 +151,7 @@ window.KmerData = (() => {
     async init() {
       this.manifest=await this.json('manifest.json');
       const m=this.manifest;
+      if(m.schema_version==='2.0.0')return new window.CompactGenomePackage(this.source,m).init();
       if(!['1.0.0','1.1.0'].includes(m.schema_version) || m.coordinate_system!=='0-based-half-open') throw Error('Unsupported package schema or coordinates');
       if(!Array.isArray(m.species) || !m.species.length || m.chunk_size!==65536 || m.profile_tile_bins!==128) throw Error('Invalid package manifest');
       for(const s of m.species) {
@@ -165,11 +186,11 @@ window.KmerData = (() => {
       }
       return rows.filter(r=>r.start<b&&r.end>a);
     }
-    async sequence(sp,ch,a,b,signal) {
+    async sequence(sp,ch,a,b,signal,strand='+') {
       if(b-a>1000000) throw Error('Sequence export is limited to 1 Mb per request');
       const first=Math.floor(a/65536),last=Math.floor((b-1)/65536);let seq='';
       for(let i=first;i<=last;i++) seq+=await this.text(`${sp}/${ch}/sequence/${i}.txt`,signal);
-      return seq.slice(a-first*65536,b-first*65536);
+      const result=seq.slice(a-first*65536,b-first*65536);return strand==='-'?GenomeSequence.reverseComplement(result):result;
     }
     async search(term,signal) {
       // Exact identifiers are indexed; no genome-wide interval loading.
@@ -182,5 +203,5 @@ window.KmerData = (() => {
       return {rows:result,truncated:false};
     }
   }
-  return {HTTPSource,FolderSource,ZIPSource,Package};
+  return {HTTPSource,FolderSource,ZIPSource,Package,hashShard};
 })();

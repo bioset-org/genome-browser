@@ -10,6 +10,8 @@ import shutil
 
 def plan(config,output_parent,scan=False):
     config=Path(config).resolve();cfg=json.loads(config.read_text());parent=Path(output_parent).resolve()
+    if cfg.get('engine')=='compact':
+        return dict(dataset_version=cfg['dataset_version'],ready=False,full_build_started=False,estimates=None,message='Fixed serialization estimates are retired. Run builder/measure_subset.py CONFIG SUBSET_OUTPUT --report REPORT to obtain actual per-type/per-track/per-resolution bytes and source-weighted projections.',input_root=cfg.get('research_root','/root/projects/kmeromics'),output_parent=str(parent))
     probe=parent
     while not probe.exists():probe=probe.parent
     available=shutil.disk_usage(probe).free

@@ -1,3 +1,5 @@
+> Historical v1 implementation notes. Compact v2 is the current production architecture; use COMPACT_FORMAT.md, STORAGE_AUDIT.md and REAL_BUILD_COMMANDS.md. Retired estimates and JSON production instructions below are not current build guidance.
+
 # Implementation decisions and unresolved work
 
 - Keep everything under genome_map; no discovery, annotation or classification algorithm is modified. GFF import displays supplied exon/CDS/intron rows; introns are not inferred from gene-minus-exon unions. If the GFF has no introns, use the research producer's transcript-aware reference_features table or supply a reviewed intron source.

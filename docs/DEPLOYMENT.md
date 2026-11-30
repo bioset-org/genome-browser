@@ -1,3 +1,5 @@
+> Historical v1 implementation notes. Compact v2 is the current production architecture; use COMPACT_FORMAT.md, STORAGE_AUDIT.md and REAL_BUILD_COMMANDS.md. Retired estimates and JSON production instructions below are not current build guidance.
+
 # Rebuild and distribution
 
 1. Obtain the exact reviewed input inventory and checksums listed in INPUT_DATA.md. Record configuration, producer commits, libraries, assembly headers/lengths and source license permissions.

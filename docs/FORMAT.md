@@ -1,3 +1,5 @@
+> Historical v1 implementation notes. Compact v2 is the current production architecture; use COMPACT_FORMAT.md, STORAGE_AUDIT.md and REAL_BUILD_COMMANDS.md. Retired estimates and JSON production instructions below are not current build guidance.
+
 # Genome map formats 1.0.0 and 1.1.0
 
 All genomic intervals, viewport fields and tabular exports use **zero-based, half-open** coordinates. Length = end − start. GFF3 and RepeatMasker adapters subtract one from the inclusive start only. Reverse strand changes orientation, never coordinate ordering. Reference sequence exports retain reference-forward orientation.

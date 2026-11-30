@@ -1,50 +1,46 @@
-# Kmeromics genome structure explorer
+# Genome Browser
 
-A standalone, dependency-free scientific genome browser and reproducible Python data builder. All new implementation is isolated here; existing research algorithms are unchanged. Classifications are evolving and independent evidence layers can overlap.
+Standalone scientific genome explorer, maintained in **bioset-org/genome-browser**. HTML/CSS/vanilla JavaScript, Canvas, Typed Arrays and native gzip decompression; no CDN, database or server-side runtime is required by the browser.
 
-**Real ATH/ALY data are not bundled.** The initial audit and subsequent server inventory identify source availability; the two single-flank outputs remain optional ongoing research. Generated test packages contain artificial sequences and classifications and display a persistent synthetic-data banner.
+The research repository `/root/projects/kmeromics/` is an **external read-only input source**. This project does not import or modify its discovery algorithms. Generated datasets belong outside both Git checkouts, under `/root/projects/kmeromics-map-releases/` by default.
 
-For the first real map, use the reviewed [real-data configuration](builder/real-ath-aly.preliminary.json), [integration notes](docs/REAL_DATA_INTEGRATION.md) and [exact server commands](docs/REAL_BUILD_COMMANDS.md). The complete ALY assembly is retained; only eight verified scaffolds carry the existing primary-genome analyses.
+## Current workflow: measure a subset first
 
-## Build and open
+The earlier JSON storage estimate was unacceptable. Schema 2 replaces it with dictionary-backed binary columns, sole-copy intervals, compact search locators, numeric class profiles and family profiles calculated on demand. References use standard UCSC 2bit with N/soft masks and a lossless IUPAC supplement. See [storage audit](docs/STORAGE_AUDIT.md) and [binary format](docs/COMPACT_FORMAT.md).
 
-Requires Python 3.10+ with its standard library for building only. The browser requires a modern desktop browser, Canvas, File API and Web Workers (with a synchronous fallback).
+**No full real build has been started.** Source datasets are inaccessible from Codex Cloud. Real size/resource projections must come from the server subset measurement, not the synthetic tests or the retired serialization estimates. The complete ATH+ALY distribution target is below 1,000,000,000 bytes; it is not yet a measured achievement.
 
-From the repository root:
+Run the [server subset commands](docs/REAL_BUILD_COMMANDS.md). They select representative windows, build only that subset, validate original intervals/metadata and decoded FASTA, and produce a report by data type, track and resolution. The report includes exact full-reference packed/mask counts and projections based on measured encoded subset bytes.
 
-```sh
-python genome_map/builder/demo.py /tmp/kmeromics-inputs
-python genome_map/builder/build.py build /tmp/kmeromics-inputs/config.json /tmp/kmeromics-data-v1
-python genome_map/validation/validate.py /tmp/kmeromics-data-v1 --report /tmp/kmeromics-validation.json
-python genome_map/builder/build.py package /tmp/kmeromics-data-v1 /tmp/kmeromics-standalone.zip
+```bash
+cd /root/projects/genome-browser
+python3 builder/select_subset.py builder/real-ath-aly.preliminary.json \
+  --output /root/projects/kmeromics-map-releases/compact-subset-regions.json
+python3 builder/measure_subset.py builder/real-ath-aly.preliminary.json \
+  /root/projects/kmeromics-map-releases/compact-subset-v2 \
+  --regions /root/projects/kmeromics-map-releases/compact-subset-regions.json \
+  --report /root/projects/kmeromics-map-releases/compact-subset-v2-measured.json
 ```
 
-Extract the ZIP and open `browser/index.html` directly. Choose **Open package ZIP** and select the original ZIP, or **Open folder** and select `browser/data`. File-protocol pages cannot fetch neighboring JSON automatically; explicit File API selection is required. The same page also accepts an extracted data directory directly before packaging.
+Create the release parent first. Existing output directories are never overwritten. Review the measured report before considering a full run. Full real builds require an explicit flag and a matching source-validated real measurement report with no unsampled tracks and projected data below 1 GB. Do not run a full build yet.
 
-For static hosting, copy `browser/` and put a generated package in `browser/data/`. Serve as static files on the research server or GitHub Pages; no Python, Node, PHP, backend or CDN is used at runtime. The browser attempts `data/` automatically over HTTP. Another HTTP package URL may be entered; cross-origin hosts must permit CORS.
+## Offline and static use
 
-## Research data
+Package a validated subset using `python3 builder/build.py package DATA NEW_RELEASE.zip`. Extract and open `browser/index.html`, then select the ZIP or extracted data folder. Classic local scripts and File API support direct file:// operation without a local server. Native `DecompressionStream('gzip')` is required for compact chunks (current Chrome, Edge, Firefox and Safari).
 
-Read [docs/INPUT_DATA.md](docs/INPUT_DATA.md) and [docs/SERVER_HANDOFF.md](docs/SERVER_HANDOFF.md) first. On the research server, run `python3 genome_map/builder/discover_inputs.py --output /tmp/kmeromics-inventory.json`; its default root is `/root/projects/kmeromics`. Create a versioned config using [builder/config.example.json](builder/config.example.json). Relative input paths resolve beside the config. Assign method and pipeline provenance to each source and declare its coordinates explicitly. Add authoritative coverage assertions before treating a package as reconciled with research results. Output directories must be new; failures leave no published partial package.
+For static hosting serve the same browser/ directory and data. Reference byte parts support Range requests and a bounded fallback on hosts returning HTTP 200. Offline uses File.slice(). A short nucleotide view never loads/decompresses a whole chromosome. DNA is requested only at nucleotide zoom or through an explicit sequence action. Reverse-complement display/export preserves ambiguity symbols and soft masking.
 
-A source's `role` is one of `structure`, `evidence`, `annotation`, `status`, `gap`. Exact k-mer and recovery-candidate evidence should remain `evidence` unless research results explicitly establish another interpretation. Gene annotations remain annotations, not discovery input. No source is silently promoted into a final biological classification.
+A reference is one standard twoBit byte stream stored as fixed byte parts, with no duplicate monolithic copy. To use UCSC tools, explicitly materialize it with `python3 builder/reference_tools.py DATA ATH /outside/git/ATH.2bit` or concatenate the zero-padded parts. The native reader parses the UCSC index and record headers. Additional IUPAC symbols require the accompanying supplement; standard twoBit alone renders those positions as N.
 
-## Navigation and output
+## Validation and development
 
-Choose species and chromosome, enter zero-based half-open coordinates, drag to pan or wheel to zoom. The minimap indicates the viewport. Search exact class labels, namespaced family IDs or gene IDs. Select categories for coverage, midpoint frequency or mean full-length profiles. Independent comparison panels support ATH/ALY composition, profiles and family distribution; relative-position navigation implies no biological correspondence.
-
-Tracks can be hidden and reordered. At regional scales, clicking overlapping blocks reveals selectable metadata and reference-forward sequence. At broad scales, selected density profiles replace individual blocks. GC is an optional supplementary diagnostic.
-
-Exports include the selected viewport in BED, full intersecting block metadata in TSV, exact profile bins in TSV, reference-forward FASTA and the current track canvas in PNG. SVG embeds the canvas PNG, rather than providing editable vector paths. Interval/sequence exports are bounded to 1 Mb; BED viewport export is unrestricted. Profile bins intersecting the viewport retain their full genomic bounds.
-
-## Verification
-
-```sh
-python -m unittest discover -s genome_map/tests -v
-node --check genome_map/browser/js/data.js
-node --check genome_map/browser/js/app.js
+```bash
+python3 -m unittest discover -s tests -v
+node --check browser/js/data.js
+node --check browser/js/compact.js
+node --check browser/js/sequence.js
 ```
 
-Node is optional developer tooling for syntax checks and pure data-layer tests only. Run `node genome_map/tests/test_data_access.cjs DATA_DIRECTORY PACKAGE_ZIP` against the generated synthetic fixture to verify ZIP/folder/mocked-HTTP access without a browser. Browser integration tests use optional Playwright, not an application dependency; see [tests/browser_smoke.py](tests/browser_smoke.py). [validation/validate.py](validation/validate.py) independently reconciles detailed intervals and profiles and checks all package hashes. This exhaustive validator can be slow for dense maps; it is a release check, not a client operation.
+Python standard library is build-time only; Node is optional test tooling. Scientific criteria and source coordinates are unchanged. Coverage uses unions; midpoint frequency and full block lengths apply only to countable original records. Evidence flags are retained once as bits, with null frequency/mean. Sparse families have no precomputed multiresolution datasets. Subset areas are explicitly missing outside measured windows, and ALY nonprimary sequences remain not analyzed.
 
-See [docs/FORMAT.md](docs/FORMAT.md), [docs/DECISIONS.md](docs/DECISIONS.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), and [docs/PROGRESS.md](docs/PROGRESS.md) for contracts, limits and research integration status.
+The archived v1 format/import regression tools remain available for synthetic compatibility testing; real JSON builds are disabled. [Input provenance](docs/INPUT_DATA.md), [scope](docs/REAL_DATA_INTEGRATION.md), [commands](docs/REAL_BUILD_COMMANDS.md), [measurement limits](docs/COMPACT_MEASUREMENTS.md), and [format](docs/COMPACT_FORMAT.md) document the current resource.
