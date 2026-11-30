@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kmeromics manifest 1.0.0",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "dataset_version",
+    "synthetic",
+    "coordinate_system",
+    "species",
+    "sources",
+    "selectors",
+    "windows",
+    "chunk_size",
+    "profile_tile_bins",
+    "search_pages",
+    "license",
+    "attribution",
+    "profile_rules"
+  ],
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "1.0.0",
+        "1.1.0"
+      ]
+    },
+    "dataset_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "coordinate_system": {
+      "const": "0-based-half-open"
+    },
+    "chunk_size": {
+      "const": 65536
+    },
+    "profile_tile_bins": {
+      "const": 128
+    },
+    "windows": {
+      "const": [
+        1000,
+        10000,
+        100000,
+        500000,
+        1000000
+      ]
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attribution": {
+      "type": "string",
+      "minLength": 1
+    },
+    "species": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "assembly",
+          "chromosomes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assembly": {
+            "type": "string"
+          },
+          "chromosomes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "length",
+                "block_chunks",
+                "selectors",
+                "statistics",
+                "has_status_mask"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.-]+$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "block_chunks": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "selectors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "statistics": {
+                  "type": "object"
+                },
+                "has_status_mask": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "selectors": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "role"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "class",
+              "subclass",
+              "family",
+              "total"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "structure",
+              "evidence",
+              "annotation",
+              "status",
+              "gap"
+            ]
+          }
+        }
+      }
+    },
+    "search_pages": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "profile_rules": {
+      "type": "object"
+    }
+  }
+}

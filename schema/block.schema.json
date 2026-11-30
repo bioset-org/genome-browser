@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kmeromics structural block 1.0.0",
+  "type": "object",
+  "required": ["id", "species", "chromosome", "start", "end", "structural_class", "subclass", "family", "orientation", "confidence", "role", "method", "source_dataset", "pipeline_version", "evidence"],
+  "properties": {
+    "id": {"type": "string"}, "species": {"type": "string"}, "chromosome": {"type": "string"},
+    "start": {"type": "integer", "minimum": 0}, "end": {"type": "integer", "minimum": 1},
+    "structural_class": {"type": "string"}, "subclass": {"type": ["string", "null"]},
+    "family": {"type": ["string", "null"]}, "orientation": {"enum": ["+", "-", ".", "?"]},
+    "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "role": {"enum": ["structure", "evidence", "annotation", "status", "gap"]},
+    "method": {"type": "string"}, "source_dataset": {"type": "string"},
+    "pipeline_version": {"type": "string"}, "evidence": {"type": "object"},
+    "relationships": {"type": ["string", "array", "object", "null"]}
+  }
+}

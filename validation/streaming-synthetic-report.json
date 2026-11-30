@@ -1,0 +1,46 @@
+{
+  "synthetic": true,
+  "real_data_processed": false,
+  "environment": "Codex Cloud Linux; not the research server",
+  "builder": {
+    "synthetic": true,
+    "source_records_in_dense_gene_layer": 50000,
+    "elapsed_seconds": 4.804,
+    "peak_rss_mib": 127.21,
+    "scope": "Artificial scaled source-shape test, not a whole-genome benchmark"
+  },
+  "independent_validation": {
+    "dataset_version": "synthetic-real-adapters",
+    "synthetic": true,
+    "passed": true,
+    "checks": 225903,
+    "error_count": 0,
+    "errors": [],
+    "authority": "all configured authoritative per-chromosome unions passed; preliminary research snapshot",
+    "scope": [
+      {
+        "id": "ATH",
+        "assembly_length": 300000,
+        "analyzed_length": 300000,
+        "not_analyzed_length": 0,
+        "analyzed_chromosomes": [
+          "NC_test.1"
+        ]
+      },
+      {
+        "id": "ALY",
+        "assembly_length": 300006,
+        "analyzed_length": 300000,
+        "not_analyzed_length": 6,
+        "analyzed_chromosomes": [
+          "CALY_test.1"
+        ]
+      }
+    ],
+    "browser_execution": "not part of this data validator",
+    "elapsed_seconds": 5.176,
+    "peak_rss_mib": 89.38
+  },
+  "data_access": "Schema 1.0 and 1.1 pure-JavaScript data tests passed; ZIP64 central directory with more than 65,535 entries and forced 64-bit offsets passed.",
+  "browser_execution": "Not performed: previously documented preview/file-protocol restrictions remain."
+}

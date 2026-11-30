@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.openai/
+browser/data/
+build/
+dist/
+output/
+*.zip

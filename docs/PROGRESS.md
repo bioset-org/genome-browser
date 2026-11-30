@@ -1,0 +1,32 @@
+> 2026-11-30 update: real-data configuration, full ALY scope reconciliation, streaming builder/validator and ZIP64 support are now implemented. The snapshot below records the initial implementation; see REAL_DATA_INTEGRATION.md, REAL_BUILD_COMMANDS.md and REAL_VALIDATION.md for current status. Real inputs remain server-local, so actual union reconciliation awaits the documented server run.
+
+# Progress and release gates
+
+Implementation snapshot: 2026-11-29, based on main `b2f9e3bc6d013c9845cae38e516066ae9cdd57a0`. Scope is isolated under genome_map. Real research data remain at `/root/projects/kmeromics/` on the bioinformatics server, inaccessible from Codex Cloud. The user directed implementation with scripts/docs and synthetic fixtures, followed by server-side execution after pulling GitHub changes.
+
+| Stage | Implemented | Remaining verification or work |
+|---|---|---|
+| 1. Audit | Producer scripts and research reports inspected; exact missing-path inventory, coordinate/assembly caveats, source layers and server discovery tool documented | Run discovery on server, verify full taxonomy/families and completed authoritative runs |
+| 2. Model and builder | Version 1.0.0 schema, explicit adapters/aliases, source hashes, original evidence, stable IDs, disk-backed ingestion, versioned staged output | Review real-source config and original block semantics |
+| 3. Integration/validation | Reference/GFF/RM import, status masks, crossing blocks, interval-union reconciliation, independent validator, authority assertions | Real reference identity, all species chromosomes, authoritative union statistics and discrepancies |
+| 4. Standalone browser | Canvas engine, direct coordinates, minimap, wheel zoom/pan, lazy access, track registration/visibility/order, evidence/details/sequence | Actual visual/browser verification is blocked in this cloud environment |
+| 5. Profiles/navigation | Five binned resolutions, coverage/frequency/mean, genes/GC/unclassified/total selectors, step plots, overlays/separate curves, tooltips, cache/abort guards | Real-data file count, dense-region memory and ordinary-laptop performance; sliding windows not implemented |
+| 6. Comparison/export | Independent panels, whole-genome composition, relative-position aid, family selectors; BED/TSV/FASTA/PNG and raster-wrapper SVG | No synteny links without validated inputs; editable vector and composite export deferred |
+| 7. Packaging/deployment | Deterministic ZIP32 STORE with local browser, sequence/data/docs/licenses/hashes; same package via HTTP or File API | Real-data licenses and release size; ZIP64/multi-package sessions deferred; no hosted service deployed |
+| 8. Tests/docs | Eight Python tests, pure JS data-layer integration, schema validation, independent package validation, optional real-browser smoke script, server handoff guide | Actual HTTP/file browser execution and real-genome scale benchmarks |
+
+## Verification evidence
+
+- Eight Python tests passed: union/midpoint/mean math, inclusive-coordinate conversion, deterministic rebuild/archive, corruption detection, failed authority assertions, duplicate/unknown-contig rejection, crossing N runs, unclassified overlap rejection and read-only discovery.
+- Independent validator passed **137,069 checks** on the synthetic two-species/four-contig map. No authoritative coverage assertions were supplied; scientific coverage status is explicitly **NOT VERIFIED**.
+- Pure JavaScript data-layer tests passed folder/ZIP/mocked-HTTP equality, cross-chunk deduplication and N run identity, sequence slicing, exact gene search, SHA-256 fallback without secure-context WebCrypto, profile access, abort behavior, query/cache limits. Mocked HTTP is not an actual browser or hosting test.
+- JavaScript syntax and Python compilation checked. JSON Schema contracts checked against the generated manifest, intervals and structural profile tiles.
+- Managed `sites-preview start` failed with `listen EPERM ... 127.0.0.1:4173`. Cloud Browser explicitly rejects the `file://` protocol. A local headless browser attempt was also sandbox-blocked. No browser-mode success, screenshot QA or whole-genome performance is claimed. `tests/browser_smoke.py` is provided for an environment permitting actual browser and loopback operation.
+
+## Scientific constraints retained
+
+No sampled windows were promoted to genome-wide classifications. No thresholds or discovery algorithms were changed. Exact, periodic, draft homology and flank candidates remain distinguishable. Overlaps/nesting are retained; coverage uses interval unions. Missing, unanalyzed, explicit unclassified and unknown assembly sequence remain distinguishable. Gene annotations are display inputs. GC is supplementary. Relative chromosome position implies no biological correspondence. Synthetic outputs are labeled and kept outside tracked research data.
+
+## Release acceptance
+
+Before distributing a real scientific release: run server discovery, review the config/provenance/licenses, reconcile authoritative totals, inspect and document discrepancies, execute the supplied UI smoke test in both modes, visually inspect exports and measure dense-region/whole-genome performance. Do not call the evolving research taxonomy final. Do not treat this synthetic validation as a real ATH/ALY integration result.

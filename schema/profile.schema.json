@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kmeromics structural density tile 1.0.0",
+  "type": "array",
+  "maxItems": 128,
+  "items": {
+    "type": "object",
+    "required": [
+      "start",
+      "end",
+      "coverage",
+      "covered_bp",
+      "frequency",
+      "mean_length",
+      "count"
+    ],
+    "properties": {
+      "start": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "end": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "coverage": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+      },
+      "covered_bp": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "frequency": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "minimum": 0
+      },
+      "mean_length": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "exclusiveMinimum": 0
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  }
+}

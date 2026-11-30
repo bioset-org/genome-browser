@@ -1,0 +1,8 @@
+{
+  "dataset_version": "synthetic-1",
+  "passed": true,
+  "checks": 137069,
+  "errors": [],
+  "authority": "NOT VERIFIED: no authoritative coverage assertions supplied",
+  "scope": "Synthetic fixtures only; no authoritative real-data reconciliation. Actual browser execution blocked by cloud environment."
+}
