@@ -8,7 +8,7 @@ The research repository `/root/projects/kmeromics/` is an **external read-only i
 
 The earlier JSON storage estimate was unacceptable. Schema 2 replaces it with dictionary-backed binary columns, sole-copy intervals, compact search locators, numeric class profiles and family profiles calculated on demand. References use standard UCSC 2bit with N/soft masks and a lossless IUPAC supplement. See [storage audit](docs/STORAGE_AUDIT.md) and [binary format](docs/COMPACT_FORMAT.md).
 
-**No full real build has been started.** Source datasets are inaccessible from Codex Cloud. Real size/resource projections must come from the server subset measurement, not the synthetic tests or the retired serialization estimates. The complete ATH+ALY distribution target is below 1,000,000,000 bytes; it is not yet a measured achievement.
+**No full real build has been started.** The research-server subset passed 36,054,927 source-validation checks with no errors and used 127.4 MiB peak RSS. Its measured encoding rates project a 307.8 MB full distribution; see the [real measurement breakdown and filesystem limits](docs/COMPACT_MEASUREMENTS.md). Source datasets remain inaccessible from Codex Cloud. The complete ATH+ALY distribution target is below 1,000,000,000 bytes; it is not yet a measured achievement.
 
 Run the [server subset commands](docs/REAL_BUILD_COMMANDS.md). They select representative windows, build only that subset, validate original intervals/metadata and decoded FASTA, and produce a report by data type, track and resolution. The report includes exact full-reference packed/mask counts and projections based on measured encoded subset bytes.
 

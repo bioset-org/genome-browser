@@ -6,7 +6,7 @@ The three directories are independent:
 - External read-only research/source data: `/root/projects/kmeromics/`
 - Generated releases and measurements: `/root/projects/kmeromics-map-releases/`
 
-Do not start a full build. The retired 18–37 GB / 108 GB serialization model is not used for the compact workflow. These commands create a representative subset and actual measurements first.
+Do not start a full build. The retired 18–37 GB / 108 GB serialization model is not used for the compact workflow. The initial server subset has completed successfully; its [reported results and resource limits](COMPACT_MEASUREMENTS.md) are recorded. The commands below reproduce a subset measurement if needed; do not rerun solely for a documentation update. Keep the original full measurement report on the server. These commands create a representative subset and actual measurements first.
 
 ```bash
 cd /root/projects/genome-browser

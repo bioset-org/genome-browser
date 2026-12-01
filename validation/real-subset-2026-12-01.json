@@ -1,0 +1,180 @@
+{
+  "provenance": "User-provided research-server report excerpts, recorded 2026-12-01. Full report, source fingerprints and generated data were not independently inspected in Codex Cloud.",
+  "full_build_started": false,
+  "measurement_report_for_full_build_gate": false,
+  "validation": {
+    "checks": 36054927,
+    "errors": [],
+    "against_sources": true,
+    "synthetic": false,
+    "schema_version": "2.0.0",
+    "manifest_sha256": "b82f2f4c0bcb989f8a4722b130faaf9c1139687fc1755b6dbf2bf22a93d46cb5"
+  },
+  "subset_archive_bytes": 20236492,
+  "total_elapsed_seconds": 2181.501124428585,
+  "peak_rss_mib": 127.40625,
+  "peak_temporary_bytes": 255644174,
+  "peak_temporary_allocated_bytes": 328171520,
+  "projection": {
+    "application_bytes": 142620,
+    "dictionary_bytes": 29594247,
+    "dictionary_census": {
+      "census_temporary_bytes": 63463424,
+      "full_unique_raw_bytes": 237887508,
+      "subset_unique_raw_bytes": 11866421
+    },
+    "interval_bytes": 77211901,
+    "metadata_id_bytes": 8087311,
+    "profile_bytes": 47890434,
+    "reference_breakdown_exact": {
+      "headers": 29946,
+      "iupac": 3602,
+      "n_blocks": 3168,
+      "packed_core": 90730114,
+      "soft_mask": 5986816,
+      "unknown_lookup_index": 3168
+    },
+    "reference_bytes": 96756814,
+    "search_bytes": 45031260,
+    "total_bytes": 307803364,
+    "unsampled_tracks": [],
+    "usable": true,
+    "workspace_bytes": 5037484107,
+    "workspace_logical_bytes": 5037484107
+  },
+  "storage": {
+    "allocated_bytes": 72773632,
+    "allocated_categories": {
+      "catalogs": 81920,
+      "dictionaries": 1556480,
+      "intervals": 3567616,
+      "iupac": 24576,
+      "metadata": 1339392,
+      "other": 3018752,
+      "profiles": 57065472,
+      "reference": 3526656,
+      "search": 2519040,
+      "reference-masks": 73728
+    },
+    "categories": {
+      "catalogs": 79760,
+      "dictionaries": 1442943,
+      "intervals": 2958771,
+      "iupac": 3291,
+      "metadata": 302438,
+      "other": 3009017,
+      "profiles": 1727320,
+      "reference": 3521456,
+      "search": 1729362,
+      "reference-masks": 1544
+    },
+    "directory_allocated_bytes": 14532608,
+    "files": 15002,
+    "resolutions": {
+      "1000": 1124085,
+      "10000": 481881,
+      "100000": 107828,
+      "500000": 9401,
+      "1000000": 4125
+    },
+    "total_bytes": 14775902,
+    "tracks": {
+      "0": {
+        "intervals": 887,
+        "metadata": 692
+      },
+      "1": {
+        "intervals": 14309,
+        "metadata": 424
+      },
+      "2": {
+        "intervals": 1993,
+        "metadata": 1029
+      },
+      "3": {
+        "intervals": 272516,
+        "metadata": 132668
+      },
+      "4": {
+        "intervals": 37891,
+        "metadata": 22134
+      },
+      "5": {
+        "intervals": 547640,
+        "metadata": 3003
+      },
+      "6": {
+        "intervals": 271364,
+        "metadata": 1469
+      },
+      "7": {
+        "intervals": 112015,
+        "metadata": 593
+      },
+      "8": {
+        "intervals": 12902,
+        "metadata": 3669
+      },
+      "9": {
+        "intervals": 3083,
+        "metadata": 169
+      },
+      "10": {
+        "intervals": 3900,
+        "metadata": 3877
+      },
+      "11": {
+        "intervals": 1917,
+        "metadata": 2054
+      },
+      "12": {
+        "intervals": 61064,
+        "metadata": 1147
+      },
+      "13": {
+        "intervals": 3770,
+        "metadata": 2202
+      },
+      "14": {
+        "intervals": 222877,
+        "metadata": 70580
+      },
+      "15": {
+        "intervals": 65405,
+        "metadata": 38686
+      },
+      "16": {
+        "intervals": 780082,
+        "metadata": 4428
+      },
+      "17": {
+        "intervals": 396036,
+        "metadata": 2191
+      },
+      "18": {
+        "intervals": 121983,
+        "metadata": 597
+      },
+      "19": {
+        "intervals": 20413,
+        "metadata": 6397
+      },
+      "20": {
+        "intervals": 2949,
+        "metadata": 275
+      },
+      "21": {
+        "intervals": 3775,
+        "metadata": 4154
+      }
+    }
+  },
+  "limitations": [
+    "Full-map bytes and workspace are projections, not measurements.",
+    "Workspace projection counts logical payload; full filesystem allocation is unknown.",
+    "Temporary disk peaks are sampled and may omit brief transient files.",
+    "No unsampled tracks does not prove every rare family is represented.",
+    "Source validation of this subset does not establish whole-genome agreement with authoritative statistics.",
+    "Keep the complete server measurement report for fingerprint checks; this excerpt is not a replacement."
+  ]
+}
