@@ -28,7 +28,7 @@ HERE=Path(__file__).resolve().parent
 
 def module(name,file):
     spec=importlib.util.spec_from_file_location(name,HERE/file);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
-base=module('compact_base','build.py');two=module('compact_twobit','twobit.py')
+base=module('compact_base','build.py');two=module('compact_twobit','twobit.py');profiles=module('compact_profiles','profile_containers.py')
 VERSION='2.0.0';ROWS=4096;DICT_BYTES=256*1024;WINDOWS=(1000,10000,100000,500000,1000000)
 
 
@@ -154,7 +154,7 @@ def build(config,output,regions=None,full=False,measurement=None):
         for name in [s['id'],*s['expected_chromosome_lengths']]:
             if not re.fullmatch('[A-Za-z0-9_.-]+',name) or '..' in name:raise ValueError('Unsafe reference identifier')
     fingerprint=hashlib.sha256(json_bytes(cfg)).hexdigest()
-    builder_fingerprint=hashlib.sha256(b''.join((HERE/name).read_bytes() for name in ('compact.py','twobit.py','build.py'))).hexdigest()
+    builder_fingerprint=hashlib.sha256(b''.join((HERE/name).read_bytes() for name in ('compact.py','twobit.py','build.py','profile_containers.py'))).hexdigest()
     if full and not cfg.get('synthetic'):
         if not measurement:raise ValueError('Full build disabled: run and review a representative real subset first')
         evidence=json.loads(Path(measurement).read_text())
@@ -199,6 +199,7 @@ def build(config,output,regions=None,full=False,measurement=None):
                       profile_rules=dict(type='non-overlapping bins',coverage='union bp / actual bin bp',frequency='midpoint full records per Mb; coverage-only=null',mean_length='full record length; empty=null'),
                       attribution=cfg['attribution'],license=cfg['license'],excluded_inputs=cfg.get('excluded_inputs',[]),coverage_regions=regions,
                       storage='Typed columns, gzip chunks, shared dictionaries, UCSC 2bit byte parts')
+        profile_writer=profiles.Writer(root)
         manifest['composition_denominators']={}
         for species in cfg['species']:
             sp=species['id'];denominator=0
@@ -224,7 +225,7 @@ def build(config,output,regions=None,full=False,measurement=None):
                     valid=bytes(int(any(a<=i*w and min(n,(i+1)*w)<=b for a,b in known)) for i in range(size))
                     for a in range(0,size,256):
                         b=min(size,a+256)
-                        if any(valid[a:b]):gzwrite(root/f'profiles/gc/{sp}/{ch}/{w}/{a//256}.bin.gz',struct.pack('<II',b-a,w)+little_bytes(g[a:b])+little_bytes(d[a:b])+valid[a:b])
+                        if any(valid[a:b]):profile_writer.add('gc',sp,ch,w,a//256,gzip.compress(struct.pack('<II',b-a,w)+little_bytes(g[a:b])+little_bytes(d[a:b])+valid[a:b],compresslevel=6,mtime=0))
             temp_usage()
             # Share a physical file across its within/cross/filter views.
             groups={}
@@ -393,7 +394,7 @@ def build(config,output,regions=None,full=False,measurement=None):
                             b=min(len(covered),a+256)
                             if not any(valid[a:b]):continue
                             payload=struct.pack('<II',b-a,w)+little_bytes(covered[a:b])+little_bytes(counts[a:b])+little_bytes(lengths[a:b])+valid[a:b]
-                            gzwrite(root/f'profiles/{sid}/{sp}/{ch}/{w}/{a//256}.bin.gz',payload);tiles.append(a//256)
+                            profile_writer.add(sid,sp,ch,w,a//256,gzip.compress(payload,compresslevel=6,mtime=0));tiles.append(a//256)
                         manifest['profiles'][sid][sp][ch][str(w)]=tiles
                         if w==1000:bp=sum(v for v,known_bin in zip(covered,valid) if known_bin)
                     chrom['selectors'].append(sid);chrom['statistics'][sid]=dict(union_bp=bp,blocks=None)
@@ -433,6 +434,7 @@ def build(config,output,regions=None,full=False,measurement=None):
                     encoded.extend((term,track,ci,ordinal))
                 gzwrite(root/f'search/{shard}/{page}.bin.gz',little_bytes(encoded));page+=1
             manifest['search_pages'][shard]=page
+        profile_writer.finish(manifest)
         manifest['source_hashes']=source_hashes;write(root/'manifest.json',manifest);write(root/'build-config.json',cfg)
         temp_usage();breakdown=storage_breakdown(root)
         # Extrapolate measured data rates separately by track and metadata byte volume.
@@ -498,8 +500,15 @@ def storage_breakdown(root):
         result['allocated_bytes']+=allocated;result['allocated_categories'][kind]+=allocated
         result['total_bytes']+=size;result['files']+=1;result['categories'][kind]+=size
         if kind in ('intervals','metadata'):result['tracks'][parts[1]][kind]+=size
-        if kind=='profiles':
+        if kind=='profiles' and parts[1]!='containers':
             key=parts[4];result['resolutions'][key]=result['resolutions'].get(key,0)+size
+    manifest_path=Path(root)/'manifest.json'
+    if manifest_path.exists():
+        storage=json.loads(manifest_path.read_text()).get('profile_storage')
+        if storage:
+            for key,entries in storage['series'].items():
+                w=key.rsplit('/',1)[1]
+                result['resolutions'][w]=result['resolutions'].get(w,0)+sum(e[3] for e in entries)
     return result
 
 if __name__=='__main__':

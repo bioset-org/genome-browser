@@ -23,6 +23,8 @@ def validate(root,config=None):
         nonlocal checks
         checks+=1
         if not value and len(errors)<100:errors.append(message)
+    try:compact.profiles.validate_index(root,m)
+    except (ValueError,KeyError,IndexError,OSError,struct.error) as error:check(False,'Profile index: '+str(error))
     expected=set()
     for line in (root/'SHA256SUMS').read_text().splitlines():
         sha,name=line.split('  ',1);path=root/name;expected.add(name)
@@ -88,7 +90,7 @@ def validate(root,config=None):
                     for w,tiles in resolutions.items():
                         w=int(w)
                         for tile in tiles:
-                            raw=gzip.decompress((root/f'profiles/{sid}/{sp}/{ch}/{w}/{tile}.bin.gz').read_bytes());n,encoded_w=struct.unpack_from('<II',raw)
+                            raw=gzip.decompress(compact.profiles.compressed(root,m,sid,sp,ch,w,tile));n,encoded_w=struct.unpack_from('<II',raw)
                             check(w==encoded_w and len(raw)==8+17*n,'Numeric profile layout mismatch')
                             for i in range(n):
                                 a=(tile*256+i)*w

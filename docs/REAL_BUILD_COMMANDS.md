@@ -65,3 +65,27 @@ python3 builder/reference_tools.py "$GB_SUBSET" ATH "$GB_RELEASE_ROOT/subset-ATH
 No full-build command is provided here. Production full mode is explicit and requires a matching source-validated real measurement with usable sampling and projected data below 1 GB. Scientific whole-genome authority reconciliation remains a separate gate; do not publish a final map solely because an engineering projection fits. Public source-data redistribution licenses/library versions remain unverified.
 
 For separate diagnostic stages (use a new archive filename), the equivalent commands are `python3 builder/build.py build CONFIG NEW_SUBSET`, `python3 validation/validate_compact.py SUBSET --config CONFIG --report REPORT`, and `python3 builder/build.py package SUBSET NEW_ARCHIVE.zip`. The build command remains subset-only; the measurement wrapper is preferred because it selects source-informed windows and records all stages.
+
+## Repack the existing measured subset without rebuilding
+
+This operation is now available. It leaves the original subset and research inputs untouched. It creates one new complete map copy; allow space for that copy and, separately, its optional ZIP. Do not run a full map build. The full-build code fingerprint has changed; the old report remains historical evidence and cannot authorize a full build with the new builder. Repacking is sufficient to measure this filesystem optimization without repeating the source census. A fresh guarded subset measurement will be required before any later full build.
+
+```bash
+cd /root/projects/genome-browser
+git pull --ff-only origin main
+
+GB_RELEASE_ROOT=/root/projects/kmeromics-map-releases
+GB_CONFIG=/root/projects/genome-browser/builder/real-ath-aly.preliminary.json
+GB_SOURCE="$GB_RELEASE_ROOT/compact-subset-v2"
+GB_PACKED="$GB_RELEASE_ROOT/compact-subset-v2-packed"
+
+python3 builder/profile_containers.py "$GB_SOURCE" "$GB_PACKED" \
+  --report "$GB_RELEASE_ROOT/reports/compact-subset-v2-packing.json"
+
+# Stop on validation failure; package only a successful map.
+python3 validation/validate_compact.py "$GB_PACKED" --config "$GB_CONFIG" \
+  --report "$GB_RELEASE_ROOT/reports/compact-subset-v2-packed-validation.json" && \
+python3 builder/build.py package "$GB_PACKED" "$GB_PACKED.zip"
+```
+
+The packing report contains before/after logical and allocated bytes, directory allocation, file counts, categories and per-resolution payloads, plus packing time. It is not a full-build measurement authorization. Choose fresh output/report/archive names for another run. The validation command independently checks original source data and decoded references again; that stage may take longer than repacking. Use the ZIP's bundled updated application for testing, or open the updated `browser/index.html` and select the packed map folder/ZIP. Verify the same class/GC profiles in HTTP and offline modes before distribution.

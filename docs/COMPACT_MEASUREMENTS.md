@@ -75,3 +75,15 @@ A 50,000-record artificial annotation stress fixture passed 373877 independent c
 | search | 484,759 |
 
 Per-track, filesystem allocation and resolution breakdowns are in `validation/compact-synthetic-report.json`. No generated genomes/interval files are committed. Twenty-five Python tests, native JavaScript data-access tests and JavaScript syntax checks pass. Actual browser UI rendering remains unverified in this environment.
+
+## Profile container implementation and measured synthetic allocation
+
+The subsequent container change implements the optimization described above. The historical real-server report remains unchanged; packed real-map allocation has not yet been measured. New builds stream tiles directly into bounded containers; existing subsets can be repacked with the commands in [REAL_BUILD_COMMANDS.md](REAL_BUILD_COMMANDS.md).
+
+A local filesystem experiment with **15,000 artificial numeric tiles across 300 series** retained exactly **1,259,998 compressed profile bytes**. Profile file allocation fell from **61,440,000 to 1,261,568 bytes** (97.95% reduction), with **two containers** replacing 15,000 tile files. Total map file count, including the manifest, fell from 15,001 to 3. Directory allocation fell from 4,927,488 to 16,384 bytes. These are synthetic filesystem measurements, not projected real-map savings. The extra numeric index increases the manifest payload; the complete before/after totals are in [`validation/profile-container-synthetic-report.json`](../validation/profile-container-synthetic-report.json).
+
+Python tests exercise rollover, unchanged member bytes, allocation accounting, malformed offsets and lossless migration of a source-validated fixture. Native JavaScript tests compare profile values through HTTP Range, HTTP 200 fallback, offline folders and STORE ZIP slices, and check cancellation. These are data-access tests; actual browser UI performance remains unverified here. Current tests total 27 Python cases, including the JavaScript access test invoked by the migration fixture.
+
+The new builder fingerprint includes `profile_containers.py`. Consequently the original real-server report cannot authorize a future full build of this changed engine. Keep the full build paused, measure the existing subset repack first, and retain the old report as historical evidence.
+
+Reproduce the synthetic filesystem experiment with `python3 tests/measure_profile_containers.py --report /tmp/profile-packing-measured.json`. Its temporary tiles are removed automatically.

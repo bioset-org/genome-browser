@@ -22,6 +22,20 @@ const files=all(root).map(p=>{const f=new File([fs.readFileSync(p)],path.basenam
  ranges=false;const fallback=await new context.KmerData.Package(new context.KmerData.HTTPSource('https://test.invalid/data/')).init();assert.equal(await fallback.sequence('ATH','NC_test.1',65525,65560),seq);
  const gc=await local.profiles('ATH','NC_test.1','gc',1000,65000,66000);assert.equal(gc[0].gc_bp,226);assert.equal(gc[0].callable_bp,980);
  const periodic=Object.entries(local.manifest.selectors).find(([,s])=>s.kind==='class'&&s.label==='periodic')[0];const bins=await local.profiles('ATH','NC_test.1',periodic,1000,70000,72000);assert.equal(bins.reduce((s,b)=>s+b.covered_bp,0),2000);
+ ranges=true;
+ const onlineBins=await online.profiles('ATH','NC_test.1',periodic,1000,70000,72000);
+ assert.equal(JSON.stringify(onlineBins),JSON.stringify(bins));
+ assert(calls.some(c=>c.name.startsWith('profiles/containers/')&&c.range),'Profiles must use range reads');
+ ranges=false;
+ const fallbackBins=await fallback.profiles('ATH','NC_test.1',periodic,1000,70000,72000);
+ assert.equal(JSON.stringify(fallbackBins),JSON.stringify(bins));
+ if(process.argv[3]){
+  const archive=new File([fs.readFileSync(process.argv[3])],'fixture.zip');
+  const zip=await new context.KmerData.Package(await new context.KmerData.ZIPSource(archive).init()).init();
+  assert.equal(JSON.stringify(await zip.profiles('ATH','NC_test.1',periodic,1000,70000,72000)),JSON.stringify(bins));
+ }
+ const cancelled=new AbortController();cancelled.abort();
+ await assert.rejects(local.profiles('ATH','NC_test.1',periodic,1000,70000,72000,cancelled.signal),{name:'AbortError'});
  const family=Object.entries(local.manifest.selectors).find(([,s])=>s.kind==='family'&&s.label==='periodic:F01')[0];const dynamic=await local.profiles('ATH','NC_test.1',family,1000,70000,72000);assert.equal(dynamic.reduce((s,b)=>s+b.covered_bp,0),2000);
  const found=await local.search('ATH_periodic');assert.equal(found.rows.length,1);assert.equal(found.rows[0].start,70000);
  const detailed=await local.metadata((await local.blocks('ATH','NC_test.1',70000,72000)).find(r=>r.source_dataset==='periodic'));assert.equal(detailed.evidence.family,'F01');
