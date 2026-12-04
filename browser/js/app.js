@@ -50,15 +50,16 @@
       const controls=el('div',undefined,'panel-controls');controls.append(button('+',()=>this.zoom(.5)),button('−',()=>this.zoom(2)),button('Pan left',()=>this.move(-(this.b-this.a)*.4)),button('Pan right',()=>this.move((this.b-this.a)*.4)),button('Reset',()=>this.navigate(0,this.chrom.length)));
       if(state.panels.length)controls.append(button('Match relative position',()=>{const other=state.panels.find(p=>p!==this);if(other){this.navigate(other.a/other.chrom.length*this.chrom.length,other.b/other.chrom.length*this.chrom.length);notice('Relative position aligned for visual comparison only; no orthology or synteny is implied.');}}));
       this.range=el('span');controls.append(this.range);this.root.append(controls);
-      this.canvas=el('canvas',undefined,'plot');this.canvas.tabIndex=0;this.canvas.setAttribute('aria-label','Genome tracks; wheel to zoom, drag to pan');this.root.append(this.canvas);
+      this.canvas=el('canvas',undefined,'plot');this.canvas.tabIndex=0;this.canvas.setAttribute('aria-label','Genome tracks; scroll vertically, swipe horizontally to pan, pinch or wheel to zoom');this.root.append(this.canvas);
       this.status=el('div',undefined,'status-line');this.root.append(this.status);this.results=el('div',undefined,'result-list');this.root.append(this.results);
       this.mini.onclick=e=>{const rect=this.mini.getBoundingClientRect(),center=(e.clientX-rect.left)/rect.width*this.chrom.length;this.navigate(center-(this.b-this.a)/2,center+(this.b-this.a)/2);};
       this.canvas.addEventListener('wheel',e=>{e.preventDefault();const r=this.canvas.getBoundingClientRect();this.zoom(Math.exp(Math.max(-1,Math.min(1,e.deltaY*.002))),Math.max(0,Math.min(1,(e.clientX-r.left-140)/(r.width-155))));},{passive:false});
-      this.canvas.onpointerdown=e=>{this.drag={x:e.clientX,a:this.a,b:this.b,moved:false};this.canvas.setPointerCapture(e.pointerId);};
-      this.canvas.onpointermove=e=>this.pointer(e);
-      this.canvas.onpointerup=e=>{if(this.drag&&!this.drag.moved)this.pick(e);this.drag=null;};
-      this.canvas.onpointercancel=()=>{this.drag=null;};
-      this.canvas.onpointerleave=()=>{$('#tooltip').hidden=true;};
+      this.gestures=GenomeInteraction.bind(this.canvas,{
+        viewport:()=>({a:this.a,b:this.b}),navigate:(a,b)=>this.navigate(a,b),
+        geometry:()=>{const r=this.canvas.getBoundingClientRect();return {left:r.left+140,width:Math.max(1,r.width-155)};},
+        tap:e=>this.pick(e),hover:e=>this.pointer(e),
+        start:()=>{$('#tooltip').hidden=true;},leave:()=>{$('#tooltip').hidden=true;}
+      });
       this.canvas.onkeydown=e=>{if(e.key==='ArrowLeft')this.move(-(this.b-this.a)*.2);else if(e.key==='ArrowRight')this.move((this.b-this.a)*.2);else if(e.key==='+')this.zoom(.5);else if(e.key==='-')this.zoom(2);};
       this.observer=new ResizeObserver(()=>this.draw());this.observer.observe(this.root);
     }
@@ -91,9 +92,10 @@
     draw(){if(!this.canvas)return;
       const m=this.context(this.mini,44);m.ctx.fillStyle='#e4eee8';m.ctx.fillRect(15,13,m.width-30,12);m.ctx.fillStyle='#8db5a3';m.ctx.fillRect(15+this.a/this.chrom.length*(m.width-30),11,Math.max(2,(this.b-this.a)/this.chrom.length*(m.width-30)),16);
       this.range.textContent=`${fmt(this.a)}–${fmt(this.b)} · ${fmt(this.b-this.a)} bp`;
-      if(!this.loaded||this.loaded.a!==this.a||this.loaded.b!==this.b||this.loaded.sp!==this.sp||this.loaded.ch!==this.ch){this.hit=[];this.curves=[];this.context(this.canvas,350);return;}
-      const tracks=state.tracks.filter(t=>t.visible),profileHeight=state.layout==='separate'?Math.max(1,this.profiles.length)*100:150,height=48+profileHeight+tracks.length*65;
-      const {ctx,width}=this.context(this.canvas,height);this.width=width;this.height=height;this.hit=[];this.curves=[];const left=140,right=width-15,x=p=>left+(p-this.a)/(this.b-this.a)*(right-left);
+      const tracks=GenomeInteraction.trackLayout(state.tracks,this.b-this.a),profileHeight=state.layout==='separate'?Math.max(1,this.profiles.length)*100:150,height=48+profileHeight+tracks.reduce((sum,t)=>sum+t.height,0);
+      const {ctx,width}=this.context(this.canvas,height);this.width=width;this.height=height;this.hit=[];this.curves=[];
+      if(!this.loaded||this.loaded.a!==this.a||this.loaded.b!==this.b||this.loaded.sp!==this.sp||this.loaded.ch!==this.ch)return;
+      const left=140,right=width-15,x=p=>left+(p-this.a)/(this.b-this.a)*(right-left);
       ctx.font='12px system-ui';ctx.fillStyle='#61736d';for(let i=0;i<=5;i++){const p=this.a+(this.b-this.a)*i/5;ctx.fillText(fmt(p),Math.min(right-25,Math.max(left,x(p)-15)),20);ctx.strokeStyle='#edf1ef';ctx.beginPath();ctx.moveTo(x(p),30);ctx.lineTo(x(p),height);ctx.stroke();}
       ctx.fillStyle='#18342f';ctx.fillText('Density profiles',12,48);
       const maxAll=state.metric==='coverage'?100:Math.max(1,...this.profiles.flatMap(p=>p.rows.map(r=>r[state.metric]||0)));
@@ -101,7 +103,9 @@
         if(state.layout==='separate'){ctx.fillStyle=color(state.data.manifest.selectors[p.sid].label);ctx.fillText(state.data.manifest.selectors[p.sid].label.slice(0,18),12,y+30);}});
       if(!this.profiles.length){ctx.fillStyle='#61736d';ctx.fillText('Select categories in the settings panel',left,95);}
       let y=48+profileHeight;
-      for(const track of tracks){ctx.fillStyle='#f8faf9';ctx.fillRect(0,y,width,65);ctx.strokeStyle='#e4eae6';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();ctx.fillStyle='#38564b';ctx.fillText(track.label,12,y+22);
+      for(const entry of tracks){
+        if(entry.collapsed){ctx.fillStyle='#eff5f2';ctx.fillRect(0,y,width,entry.height);ctx.fillStyle='#61736d';ctx.fillText(`${entry.collapsed.length} zoom-dependent tracks collapsed`,12,y+14,width-24);const regional=entry.collapsed.some(t=>t.kind!=='sequence'),sequence=entry.collapsed.some(t=>t.kind==='sequence');ctx.fillText(regional?'Zoom to ≤1 Mb for regional tracks'+(sequence?'; ≤1 kb for sequence':''):'Zoom to nucleotide resolution (≤1 kb)',12,y+29,width-24);y+=entry.height;continue;}
+        const track=entry.track;ctx.fillStyle='#f8faf9';ctx.fillRect(0,y,width,65);ctx.strokeStyle='#e4eae6';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();ctx.fillStyle='#38564b';ctx.fillText(track.label,12,y+22);
         if(track.render){track.render({ctx,rows:this.rows,start:this.a,end:this.b,x,y,height:65,panel:this});}
         else if(track.kind==='gc'){this.plot(ctx,this.gc,'gc',x,y+6,50,100,'#7c8a55');this.curves.push({sid:'gc',metric:'gc',rows:this.gc,y:y+6,ph:50,maximum:100});}
         else if(track.kind==='sequence'){if(this.sequence&&(right-left)/(this.b-this.a)>=8){ctx.font='13px monospace';for(let i=0;i<this.sequence.length;i++){const base=this.sequence[i];ctx.fillStyle=({A:'#347659',C:'#367ba2',G:'#b0832e',T:'#a55969'})[base]||'#888';ctx.fillText(base,x(this.a+i),y+35);}ctx.font='12px system-ui';}else{ctx.fillStyle='#61736d';ctx.fillText('Zoom to nucleotide resolution',left,y+32);}}
@@ -109,12 +113,11 @@
           if(!this.chrom.has_status_mask&&track.id==='status'){ctx.fillStyle='#e8ebee';ctx.fillRect(left,y+12,right-left,30);ctx.fillStyle='#61736d';ctx.fillText('Not analyzed · analysis-status input missing',left+6,y+32);}
           for(const r of rows){const lane=(this.packed.lanes[r.id]||0)%8,yy=y+7+lane*6,xx=Math.max(left,x(r.start)),end=Math.min(right,x(r.end));const label=r[track.field]||r.structural_class;ctx.fillStyle=r.role==='status'?({unclassified:'#abb4be',missing_data:'#d0a1a4',not_analyzed:'#d8dde1',analyzed:'#c3dacc'})[r.structural_class]||'#aaa':color(label);ctx.fillRect(xx,yy,Math.max(1,end-xx),5);this.hit.push({r,x:xx,y:yy,width:Math.max(3,end-xx),height:6});
             if(end-xx>85&&lane===0){ctx.fillStyle='#29483c';ctx.fillText(String(label).slice(0,35),xx+3,y+60);}}
-          if(this.b-this.a>1000000){ctx.fillStyle='#61736d';ctx.fillText('Regional detail available below 1 Mb',left,y+32);}
         }y+=65;
       }
     }
     plot(ctx,rows,metric,x,y,h,max,stroke){ctx.save();ctx.beginPath();ctx.rect(140,y,this.width?this.width-155:this.root.clientWidth-155,h);ctx.clip();ctx.strokeStyle=stroke;ctx.lineWidth=1.7;ctx.beginPath();let prev=null;for(const r of rows){const v=r[metric];if(v===null||v===undefined){prev=null;continue;}const yy=y+h-6-Math.min(max,v)/max*(h-12);if(prev!==null)ctx.lineTo(x(r.start),yy);else ctx.moveTo(x(r.start),yy);ctx.lineTo(x(r.end),yy);prev=yy;}ctx.stroke();ctx.restore();}
-    pointer(e){if(this.drag){const shift=(this.drag.x-e.clientX)/(this.root.clientWidth-155)*(this.drag.b-this.drag.a);if(Math.abs(e.clientX-this.drag.x)>3)this.drag.moved=true;if(this.drag.moved)this.navigate(this.drag.a+shift,this.drag.b+shift);return;}
+    pointer(e){
       const rect=this.canvas.getBoundingClientRect(),xx=e.clientX-rect.left,yy=e.clientY-rect.top,tip=$('#tooltip');const hit=this.hit.filter(h=>xx>=h.x&&xx<=h.x+h.width&&yy>=h.y-2&&yy<=h.y+h.height).map(h=>h.r);
       const pos=this.a+(xx-140)/(rect.width-155)*(this.b-this.a),curve=this.curves?.find(c=>yy>=c.y&&yy<c.y+c.ph);
       if(hit.length)tip.textContent=hit.map(r=>`${r.structural_class} · [${fmt(r.start)}, ${fmt(r.end)}) · ${fmt(r.end-r.start)} bp`).slice(0,5).join(' | ');
@@ -122,7 +125,7 @@
       else{tip.hidden=true;return;}tip.hidden=!tip.textContent;tip.style.left=Math.max(0,Math.min(innerWidth-330,e.clientX+12))+'px';tip.style.top=Math.min(innerHeight-100,e.clientY+14)+'px';
     }
     pick(e){const rect=this.canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top,hits=this.hit.filter(h=>x>=h.x&&x<=h.x+h.width&&y>=h.y-2&&y<=h.y+h.height);if(hits.length)details(hits.map(h=>h.r),this);}
-    dispose(){this.controller?.abort();this.searchController?.abort();clearTimeout(this.timer);this.observer.disconnect();this.root.remove();}
+    dispose(){this.gestures.dispose();this.controller?.abort();this.searchController?.abort();clearTimeout(this.timer);this.observer.disconnect();this.root.remove();}
   }
   let detailsGeneration=0;
   async function details(records,panel){const generation=++detailsGeneration;const node=$('#details');node.replaceChildren();if(records.length>1){node.append(el('p',`${records.length} overlapping elements at this location.`));for(const r of records)node.append(button(`${r.structural_class} ${r.id}`,()=>details([r],panel)));}

@@ -46,3 +46,5 @@ Python standard library is build-time only; Node is optional test tooling. Scien
 The archived v1 format/import regression tools remain available for synthetic compatibility testing; real JSON builds are disabled. [Input provenance](docs/INPUT_DATA.md), [scope](docs/REAL_DATA_INTEGRATION.md), [commands](docs/REAL_BUILD_COMMANDS.md), [measurement limits](docs/COMPACT_MEASUREMENTS.md), and [format](docs/COMPACT_FORMAT.md) document the current resource.
 
 Profile tiles now use indexed containers capped at 1 MiB, retaining independent gzip members and byte-range/File.slice access. [Repack the existing server subset](docs/REAL_BUILD_COMMANDS.md#repack-the-existing-measured-subset-without-rebuilding) without repeating the classification import or reference conversion. Older loose-tile schema 2 maps remain readable. The full real build remains paused.
+
+[Touch navigation and zoom-dependent tracks](docs/MOBILE_NAVIGATION.md) documents native vertical scrolling, horizontal genome panning, pinch zoom, compact coarse-scale tracks and the Chromium regression checks. Updating the application assets requires no map rebuild.
