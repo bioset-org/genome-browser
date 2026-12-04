@@ -7,7 +7,7 @@
   function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
   function button(text,handler){const b=el('button',text);b.type='button';b.onclick=handler;return b;}
   function select(options,value,handler){const s=el('select');for(const [v,t] of options){const o=el('option',t);o.value=v;s.append(o);}s.value=value;s.onchange=()=>handler(s.value);return s;}
-  function notice(message,warning=false){if(state.data?.manifest.subset&&!message.includes('SUBSET'))message='PARTIAL MEASURED SUBSET · '+message;if(state.data?.manifest.synthetic&&!message.includes('SYNTHETIC'))message='SYNTHETIC TEST DATA · '+message;$('#notice').textContent=message;$('#notice').classList.toggle('warning',warning||Boolean(state.data?.manifest.synthetic));}
+  function notice(message,warning=false){const node=$('#notice');node.hidden=!message;if(!message){node.textContent='';return;}if(state.data?.manifest.subset&&!message.includes('SUBSET'))message='PARTIAL MEASURED SUBSET · '+message;if(state.data?.manifest.synthetic&&!message.includes('SYNTHETIC'))message='SYNTHETIC TEST DATA · '+message;$('#notice').textContent=message;$('#notice').classList.toggle('warning',warning||Boolean(state.data?.manifest.synthetic));}
   function failed(error){if(error.name!=='AbortError')notice(error.message,true);}
   function activate(p){state.active=p;for(const panel of state.panels)panel.root.classList.toggle('active',panel===p);$('#export-note').textContent=`Active: ${p.sp} · ${p.ch}`;}
   function safeTSV(v){const s=typeof v==='object'?JSON.stringify(v):String(v??'');return s.replace(/[\t\r\n]/g,' ');}
@@ -156,7 +156,7 @@
   async function loadSource(source,label){const generation=++state.sourceGeneration;try{notice('Reading package manifest…');const data=await new KmerData.Package(source).init();if(generation!==state.sourceGeneration)return;detailsGeneration++;for(const p of state.panels)p.dispose();state.panels=[];state.data=data;state.selected.clear();state.hidden.clear();$('#details').replaceChildren(el('p','Select an element to inspect evidence and sequence.'));const m=data.manifest;
       Object.entries(m.selectors).filter(([,v])=>v.kind==='class'&&v.role==='structure').slice(0,3).forEach(([id])=>state.selected.add(id));
       $('#version').textContent=m.dataset_version;$('#source-state').textContent=label;$('#genome-overview').hidden=true;$('#compare').checked=false;legend();addPanel(m.species[0].id);
-      notice(m.synthetic?'SYNTHETIC TEST DATA — These sequences, chromosome lengths and classifications are artificial. No biological results are shown.':`${m.attribution} · ${m.license} · Classifications are provisional; inspect source evidence.`,m.synthetic);
+      notice(m.synthetic?'SYNTHETIC TEST DATA — These sequences, chromosome lengths and classifications are artificial. No biological results are shown.':'',m.synthetic);
     }catch(e){failed(e);}}
   function addPanel(sp){const p=new Panel(sp);state.panels.push(p);$('#panels').append(p.root);const sampled=state.data.manifest.subset?Object.entries(state.data.manifest.coverage_regions[sp]||{}).find(([,ivs])=>ivs.length):null;if(sampled){p.ch=sampled[0];p.makeHead();p.navigate(sampled[1][0][0],sampled[1][0][1]);}else p.navigate(0,p.chrom.length);}
   $('#load-http').onclick=()=>{try{loadSource(new KmerData.HTTPSource($('#url').value),'Static HTTP package');}catch(e){failed(e);}};
