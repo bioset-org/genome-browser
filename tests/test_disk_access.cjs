@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {File}=require('node:buffer'),{webcrypto}=require('node:crypto');
 const context={window:{},TextDecoder,TextEncoder,URL,AbortController,crypto:webcrypto,location:{href:'https://test.invalid/'}};
-vm.createContext(context);vm.runInContext(fs.readFileSync(path.join(__dirname,'../browser/js/data.js'),'utf8'),context);
+vm.createContext(context);vm.runInContext(fs.readFileSync(path.join(__dirname,'../browser/js/profiles.js'),'utf8'),context);context.GenomeProfiles=context.window.GenomeProfiles;vm.runInContext(fs.readFileSync(path.join(__dirname,'../browser/js/data.js'),'utf8'),context);
 const {Package,ZIPSource,FolderSource}=context.window.KmerData;
 const [directory,archive]=process.argv.slice(2);
 function all(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?all(path.join(dir,e.name)):[path.join(dir,e.name)]);}

@@ -32,3 +32,12 @@ No sampled windows were promoted to genome-wide classifications. No thresholds o
 ## Release acceptance
 
 Before distributing a real scientific release: run server discovery, review the config/provenance/licenses, reconcile authoritative totals, inspect and document discrepancies, execute the supplied UI smoke test in both modes, visually inspect exports and measure dense-region/whole-genome performance. Do not call the evolving research taxonomy final. Do not treat this synthetic validation as a real ATH/ALY integration result.
+
+
+## Distribution profiles and interface update
+
+Implemented Count (absolute original elements/window), exact per-Mb frequency and explicit missing/unsupported values. Audited countable:false coverage flags/accounting/alignment/recovery unions and retained those restrictions. Added optional identity-aware biological profiles for annotation genes, shared transcript parts, multipart CDS/ncRNA and RepeatMasker insertion-ID groups, without modifying stored structural records, reference sequence or scientific classifications. The profile-only enrichment checks source hashes and requires exact agreement with existing valid-bin coverage; generic validation checks the added tiles against original annotation identities.
+
+Added adjacent profile controls, four category-aware presets, an interactive per-panel legend with mobile-accessible counting rules, numeric y axes with units, adaptive nonoverlapping coordinate labels and above-lane mobile track captions. Preserved arbitrary category selection, comparison, native vertical touch scrolling, horizontal pan, pinch and desktop mouse behavior. Existing packages remain readable; identity-aware annotation counts require the selective update documented in DISTRIBUTION_PROFILES.md, while structural Count and the UI require only updated application assets.
+
+Validation: 28 Python cases pass, including independently specified isoform/multipart/storage-boundary/RepeatMasker expectations and old/enriched JavaScript access. Node semantics/interaction checks pass. Headless Chromium exercises mobile controls, presets, interactive legends, scale units, actual rendered coordinate-label bounds, missing-count explanation, scrolling/pinch/cancel, restored tracks and desktop drag/wheel. Real-server enrichment and physical mobile-device checks remain pending. No full real build has been run.

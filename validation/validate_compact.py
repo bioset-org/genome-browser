@@ -23,7 +23,9 @@ def validate(root,config=None):
         nonlocal checks
         checks+=1
         if not value and len(errors)<100:errors.append(message)
-    try:compact.profiles.validate_index(root,m)
+    try:
+        compact.profiles.validate_index(root,m)
+        if m.get('biological_profiles'):compact.profiles.validate_index(root,m['biological_profiles'])
     except (ValueError,KeyError,IndexError,OSError,struct.error) as error:check(False,'Profile index: '+str(error))
     expected=set()
     for line in (root/'SHA256SUMS').read_text().splitlines():
@@ -144,6 +146,12 @@ def validate(root,config=None):
                             pos=end
                 for e in entries:check(counts[e['name']]==e['length'] and hashes[e['name']].hexdigest()==e['sha256'],'Original FASTA differs from decoded twoBit '+e['name'])
         temporary_peak=sum(p.stat().st_size for p in Path(temporary).rglob('*') if p.is_file());temporary_allocated=sum(getattr(p.stat(),'st_blocks',0)*512 for p in Path(temporary).rglob('*'));db.close()
+    if m.get('biological_profiles'):
+        if config:
+            try:
+                annotation=compact.module('validate_annotation_profiles','annotation_profiles.py');result=annotation.validate(root,config);checks+=result['checks'];temporary_peak=max(temporary_peak,result['temporary_bytes']);temporary_allocated=max(temporary_allocated,result['temporary_allocated_bytes'])
+            except (ValueError,KeyError,OSError,struct.error) as error:check(False,'Biological profiles: '+str(error))
+        else:check(False,'Biological profile source validation requires --config')
     return dict(temporary_peak_bytes=temporary_peak,temporary_peak_allocated_bytes=temporary_allocated,passed=not errors,checks=checks,errors=errors,against_sources=bool(config),synthetic=m['synthetic'],schema_version=m['schema_version'],manifest_sha256=compact.base.digest(root/'manifest.json'))
 
 if __name__=='__main__':

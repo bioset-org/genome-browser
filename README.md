@@ -48,3 +48,5 @@ The archived v1 format/import regression tools remain available for synthetic co
 Profile tiles now use indexed containers capped at 1 MiB, retaining independent gzip members and byte-range/File.slice access. [Repack the existing server subset](docs/REAL_BUILD_COMMANDS.md#repack-the-existing-measured-subset-without-rebuilding) without repeating the classification import or reference conversion. Older loose-tile schema 2 maps remain readable. The full real build remains paused.
 
 [Touch navigation and zoom-dependent tracks](docs/MOBILE_NAVIGATION.md) documents native vertical scrolling, horizontal genome panning, pinch zoom, compact coarse-scale tracks and the Chromium regression checks. Updating the application assets requires no map rebuild.
+
+[Distribution profiles and biological counting](docs/DISTRIBUTION_PROFILES.md) explains Count, frequency, coverage and mean length, transcript/multipart identity rules, plot presets, axis units and the profile-only enrichment of existing packages. No full genome build is needed for this update; legacy annotation counts remain unavailable until identity-aware profiles are added.

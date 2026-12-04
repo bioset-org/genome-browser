@@ -4,8 +4,8 @@ const {File}=require('node:buffer'),{webcrypto}=require('node:crypto');
 const root=process.argv[2];if(!root)throw Error('Pass a compact fixture directory');
 const context={window:{},TextDecoder,TextEncoder,URL,AbortController,crypto:webcrypto,Blob,Response,DecompressionStream,location:{href:'https://test.invalid/'}};
 vm.createContext(context);context.globalThis=context;
-for(const name of ['sequence','compact','data'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../browser/js/',name+'.js'),'utf8'),context);
-context.GenomeSequence=context.window.GenomeSequence;context.KmerData=context.window.KmerData;
+for(const name of ['profiles','sequence','compact','data'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../browser/js/',name+'.js'),'utf8'),context);
+context.GenomeProfiles=context.window.GenomeProfiles;context.GenomeSequence=context.window.GenomeSequence;context.KmerData=context.window.KmerData;
 function all(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?all(path.join(dir,e.name)):[path.join(dir,e.name)]);}
 const files=all(root).map(p=>{const f=new File([fs.readFileSync(p)],path.basename(p));Object.defineProperty(f,'webkitRelativePath',{value:'data/'+path.relative(root,p)});return f;});
 (async()=>{

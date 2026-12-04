@@ -64,12 +64,12 @@ window.GenomeInteraction = (() => {
     return {dispose(){reset();for(const args of listeners)canvas.removeEventListener(...args);}};
   }
 
-  function trackLayout(tracks,span){
+  function trackLayout(tracks,span,mobile=false){
     const visible=tracks.filter(t=>t.visible),limit=t=>t.maxSpan??(t.kind==='sequence'?1000:t.kind==='gc'||t.render?Infinity:1000000);
     const collapsed=visible.filter(t=>span>limit(t)),entries=[];let summary=false;
     for(const track of visible){
       if(span>limit(track)){if(!summary){entries.push({collapsed,height:36});summary=true;}}
-      else entries.push({track,height:65});
+      else entries.push({track,height:mobile?82:65});
     }
     return entries;
   }

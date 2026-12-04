@@ -89,3 +89,27 @@ python3 builder/build.py package "$GB_PACKED" "$GB_PACKED.zip"
 ```
 
 The packing report contains before/after logical and allocated bytes, directory allocation, file counts, categories and per-resolution payloads, plus packing time. It is not a full-build measurement authorization. Choose fresh output/report/archive names for another run. The validation command independently checks original source data and decoded references again; that stage may take longer than repacking. Use the ZIP's bundled updated application for testing, or open the updated `browser/index.html` and select the packed map folder/ZIP. Verify the same class/GC profiles in HTTP and offline modes before distribution.
+
+## Update biological profiles only (no full map build)
+
+Use this after updating the application to obtain identity-aware annotation Count/Frequency/Mean profiles. Existing structural counts and all existing coverage profiles need no full rebuild. See [the counting audit and identity policies](DISTRIBUTION_PROFILES.md). The command requires annotation files already recorded in the map, with identical checksums. It does not run the research pipeline.
+
+```bash
+cd /root/projects/genome-browser
+git pull --ff-only origin main
+
+GB_RELEASE_ROOT=/root/projects/kmeromics-map-releases
+GB_CONFIG=/root/projects/genome-browser/builder/real-ath-aly.preliminary.json
+GB_SOURCE="$GB_RELEASE_ROOT/compact-subset-v2-packed"
+GB_PROFILE_MAP="$GB_RELEASE_ROOT/compact-subset-v2-biological-profiles"
+mkdir -p "$GB_RELEASE_ROOT/reports"
+
+python3 builder/annotation_profiles.py "$GB_SOURCE" "$GB_PROFILE_MAP" \
+  --config "$GB_CONFIG" \
+  --report "$GB_RELEASE_ROOT/reports/compact-subset-v2-biological-profiles.json" && \
+python3 validation/validate_compact.py "$GB_PROFILE_MAP" --config "$GB_CONFIG" \
+  --report "$GB_RELEASE_ROOT/reports/compact-subset-v2-biological-profiles-validation.json" && \
+python3 builder/build.py package "$GB_PROFILE_MAP" "$GB_PROFILE_MAP.zip"
+```
+
+The original map, packed reference and external research inputs remain unchanged. Use new output/report/archive names on repeat runs. Processing uses one worker, a 32 MiB SQLite cache and numeric arrays for one category/chromosome/resolution at a time; complete genomes are not loaded into RAM. Allow one map copy, its optional ZIP, and a temporary SQLite table proportional to annotation rows. Actual runtime, peak RSS, visible temporary bytes, per-category storage and identity audit totals are written to the report; real-server requirements are not inferred from the artificial fixture. Validation independently scans annotation sources again. Full builds remain paused; this extension/report does not authorize one.

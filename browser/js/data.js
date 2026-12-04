@@ -173,7 +173,9 @@ window.KmerData = (() => {
       }
       return [...rows.values()].sort((x,y)=>x.start-y.start||x.end-y.end);
     }
-    async profiles(sp,ch,sid,w,a,b,signal) {
+    capabilities(sid,sp){return GenomeProfiles.capability(this.manifest,sid,sp);}
+    async profiles(sp,ch,sid,w,a,b,signal){const length=this.manifest.species.find(s=>s.id===sp).chromosomes.find(c=>c.id===ch).length;return GenomeProfiles.normalize(await this.rawProfiles(sp,ch,sid,w,a,b,signal),a,b,w,length,this.capabilities(sid,sp),sid==='gc');}
+    async rawProfiles(sp,ch,sid,w,a,b,signal) {
       const c=this.manifest.species.find(s=>s.id===sp).chromosomes.find(c=>c.id===ch);
       if(sid!=='gc'&&!c.selectors.includes(sid)) return [];
       const first=Math.floor(a/w/128),last=Math.floor((b-1)/w/128);

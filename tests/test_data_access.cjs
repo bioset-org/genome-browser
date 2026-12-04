@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..');
 const data=process.argv[2],archive=process.argv[3];
 if(!data||!archive)throw Error('Usage: node test_data_access.cjs DATA_DIRECTORY PACKAGE_ZIP');
 const context={window:{},TextDecoder,TextEncoder,URL,AbortController,crypto:webcrypto,location:{href:'https://test.invalid/'}};
-vm.createContext(context);vm.runInContext(fs.readFileSync(path.join(root,'browser/js/data.js'),'utf8'),context);
+vm.createContext(context);vm.runInContext(fs.readFileSync(path.join(__dirname,'../browser/js/profiles.js'),'utf8'),context);context.GenomeProfiles=context.window.GenomeProfiles;vm.runInContext(fs.readFileSync(path.join(root,'browser/js/data.js'),'utf8'),context);
 const {ZIPSource,FolderSource,Package,HTTPSource}=context.window.KmerData;
 function filesAt(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?filesAt(path.join(dir,e.name)):[path.join(dir,e.name)]);}
 (async()=>{

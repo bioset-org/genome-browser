@@ -135,6 +135,37 @@
           }
         }
       }
+    },
+    "biological_profiles": {
+      "type": "object",
+      "required": [
+        "version",
+        "policies",
+        "sources",
+        "profiles",
+        "profile_storage",
+        "audit"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "policies": {
+          "type": "object"
+        },
+        "sources": {
+          "type": "object"
+        },
+        "profiles": {
+          "type": "object"
+        },
+        "profile_storage": {
+          "$ref": "#/properties/profile_storage"
+        },
+        "audit": {
+          "type": "object"
+        }
+      }
     }
   }
 }

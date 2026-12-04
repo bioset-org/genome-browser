@@ -500,12 +500,13 @@ def storage_breakdown(root):
         result['allocated_bytes']+=allocated;result['allocated_categories'][kind]+=allocated
         result['total_bytes']+=size;result['files']+=1;result['categories'][kind]+=size
         if kind in ('intervals','metadata'):result['tracks'][parts[1]][kind]+=size
-        if kind=='profiles' and parts[1]!='containers':
+        if kind=='profiles' and len(parts)==6:
             key=parts[4];result['resolutions'][key]=result['resolutions'].get(key,0)+size
     manifest_path=Path(root)/'manifest.json'
     if manifest_path.exists():
-        storage=json.loads(manifest_path.read_text()).get('profile_storage')
-        if storage:
+        manifest=json.loads(manifest_path.read_text())
+        for storage in (manifest.get('profile_storage'),manifest.get('biological_profiles',{}).get('profile_storage')):
+            if not storage:continue
             for key,entries in storage['series'].items():
                 w=key.rsplit('/',1)[1]
                 result['resolutions'][w]=result['resolutions'].get(w,0)+sum(e[3] for e in entries)

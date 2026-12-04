@@ -8,7 +8,7 @@ Two touch pointers start genomic pinch zoom around their midpoint. Only a recogn
 
 `pointercancel`, unexpected `lostpointercapture` and panel disposal clear pointer state and release owned captures. No block is selected after cancellation, pan or pinch. The next gesture starts independently.
 
-At spans greater than 1,000,000 bp, unavailable regional tracks occupy one 36-pixel summary row instead of a separate 65-pixel row per track. Reference sequence joins the summary above 1,000 bp; at finer scales its existing pixel-width requirement still applies. GC and density profiles stay available. Visibility settings and track order are preserved, and eligible tracks restore automatically on zoom. Custom renderers remain available by default; a track may declare `maxSpan` to opt into automatic collapsing. Data formats, classification criteria, coordinate conversion and density calculations are unchanged.
+At spans greater than 1,000,000 bp, unavailable regional tracks occupy one 36-pixel summary row instead of a separate full-height row per track. Available rows use 65 pixels on desktop and 82 pixels on mobile to place track names above their lanes. Reference sequence joins the summary above 1,000 bp; at finer scales its existing pixel-width requirement still applies. GC and density profiles stay available. Visibility settings and track order are preserved, and eligible tracks restore automatically on zoom. Custom renderers remain available by default; a track may declare `maxSpan` to opt into automatic collapsing. Data formats, classification criteria, coordinate conversion and density calculations are unchanged.
 
 ## Validation
 
