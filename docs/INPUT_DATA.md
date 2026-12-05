@@ -61,3 +61,7 @@ Reported historical checkpoints (not independently validated here): RepeatMasker
 ## Import contract
 
 Use `builder/build.py` with a JSON config. Native adapters cover GFF3, RepeatMasker, normalized TSV and independent-flag TSV overlays; column mappings and fixed fields adapt existing tables without altering criteria. Paths resolve relative to the config. Each source declares coordinate convention, source ID, method, pipeline version, role and optional species filter. Preserve original fields in evidence. The example config documents the contract; it is a template, not a claim that server data were imported.
+
+## Final scientific catalog and coordinate overlay
+
+The finalized integration adds four authoritative inputs under the external research root: `results/genome_structure/structural_objects_v1/catalog.sqlite` and `results/genome_structure/structural_map_v1/{overlay.tsv.gz,coverage.tsv,manifest.json}`. Current SQLite contents, including later library imports, supersede initial catalog TSV snapshots. Exact contracts, producer blob provenance, read-only/schema inspection, family namespaces, stable IDs, alias rules, confidence retention and coverage accounting are recorded in [FINAL_SQLITE_INTEGRATION.md](FINAL_SQLITE_INTEGRATION.md). These new real inputs have not been transferred to Codex Cloud. Use server preparation/audit before a subset build; original research sources/criteria remain unchanged.

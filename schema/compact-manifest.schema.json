@@ -166,6 +166,68 @@
           "type": "object"
         }
       }
+    },
+    "resource_reserve_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "final_map_audit": {
+      "type": "object",
+      "required": [
+        "status",
+        "checks",
+        "source_sha256",
+        "coverage_groups"
+      ]
+    },
+    "scientific_catalog": {
+      "type": "object",
+      "required": [
+        "version",
+        "source_sha256",
+        "schema_availability",
+        "object_index",
+        "family_index",
+        "alias_index",
+        "parts",
+        "counts",
+        "measurement"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "size"
+            ],
+            "properties": {
+              "size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1048576
+              }
+            }
+          }
+        },
+        "object_index": {
+          "type": "object"
+        },
+        "family_index": {
+          "type": "object"
+        },
+        "alias_index": {
+          "type": "object"
+        }
+      }
     }
   }
 }

@@ -12,21 +12,25 @@ FORMAT='indexed-gzip-v1'
 
 class Writer:
     """Append compressed tiles directly, with at most one tile buffer in RAM."""
-    def __init__(self,root,part_bytes=PART_BYTES,directory="profiles/containers"):
-        self.root=Path(root);self.directory=directory
+    def __init__(self,root,part_bytes=PART_BYTES,directory="profiles/containers",guard=None):
+        self.root=Path(root);self.directory=directory;self.guard=guard
         if not 0<part_bytes<=PART_BYTES:raise ValueError('Invalid profile part limit')
         self.descriptor=dict(format=FORMAT,max_part_bytes=part_bytes,parts=[],series={})
         self.count=0;self.total=0
 
-    def add(self,sid,sp,ch,w,tile,data):
+    def append(self,data):
         d=self.descriptor
-        if len(data)>d['max_part_bytes']:raise ValueError('Profile tile exceeds container limit')
+        if len(data)>d['max_part_bytes']:raise ValueError('Compressed member exceeds container limit')
+        if self.guard:self.guard.check(len(data))
         new=not d['parts'] or d['parts'][-1]['size']+len(data)>d['max_part_bytes']
         if new:d['parts'].append(dict(path=f'{self.directory}/{len(d["parts"]):06d}.bin',size=0))
         part=d['parts'][-1];offset=part['size'];path=self.root/part['path'];path.parent.mkdir(parents=True,exist_ok=True)
         with path.open('xb' if new else 'ab') as f:f.write(data)
-        d['series'].setdefault(f'{sid}/{sp}/{ch}/{w}',[]).append([tile,len(d['parts'])-1,offset,len(data)])
         part['size']+=len(data);self.count+=1;self.total+=len(data)
+        return [len(d['parts'])-1,offset,len(data)]
+
+    def add(self,sid,sp,ch,w,tile,data):
+        self.descriptor['series'].setdefault(f'{sid}/{sp}/{ch}/{w}',[]).append([tile,*self.append(data)])
 
     def finish(self,manifest):
         for entries in self.descriptor['series'].values():entries.sort()

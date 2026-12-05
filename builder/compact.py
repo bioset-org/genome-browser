@@ -7,6 +7,7 @@ flag and a matching real-data measurement report; never invoked implicitly.
 import argparse
 from array import array
 from collections import OrderedDict,defaultdict
+from contextlib import ExitStack
 import csv
 import gzip
 import hashlib
@@ -28,19 +29,24 @@ HERE=Path(__file__).resolve().parent
 
 def module(name,file):
     spec=importlib.util.spec_from_file_location(name,HERE/file);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
-base=module('compact_base','build.py');two=module('compact_twobit','twobit.py');profiles=module('compact_profiles','profile_containers.py')
+base=module('compact_base','build.py');two=module('compact_twobit','twobit.py');profiles=module('compact_profiles','profile_containers.py');sqlite_source=module('compact_sqlite','sqlite_source.py');resources=module('compact_resources','resource_guard.py')
+ACTIVE_GUARD=None
 VERSION='2.0.0';ROWS=4096;DICT_BYTES=256*1024;WINDOWS=(1000,10000,100000,500000,1000000)
 
 
 def json_bytes(obj):return json.dumps(obj,ensure_ascii=True,separators=(',',':'),sort_keys=True,allow_nan=False).encode()
 
 def write(path,obj):
-    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(json_bytes(obj)+b'\n')
+    path=Path(path);data=json_bytes(obj)+b'\n'
+    if ACTIVE_GUARD:ACTIVE_GUARD.check(len(data))
+    path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
 
 
 def gzwrite(path,data):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
-    path.write_bytes(gzip.compress(data,compresslevel=6,mtime=0))
+    data=gzip.compress(data,compresslevel=6,mtime=0)
+    if ACTIVE_GUARD:ACTIVE_GUARD.check(len(data))
+    path.write_bytes(data)
 
 
 def little_bytes(values):
@@ -51,7 +57,9 @@ def little_bytes(values):
 def read_rows(src,path,sp):
     """Read each physical source once; coverage flags are not expanded into runs."""
     fmt=src.get('format','tsv')
-    if fmt=='bed6':
+    if fmt=='sqlite':
+        yield from sqlite_source.rows(src,path,sp)
+    elif fmt=='bed6':
         base.configure_csv_fields()
         with base.opened(path) as f:
             for i,x in enumerate(csv.reader(f,delimiter='\t'),1):
@@ -111,6 +119,7 @@ class Dictionary:
             if row[1]!=raw:raise ValueError('Dictionary hash collision')
             number=row[0]-1
         else:
+            if ACTIVE_GUARD and len(raw)>=4096:ACTIVE_GUARD.check(len(raw))
             self.db.execute(f'INSERT INTO "{self.table}"(digest,value) VALUES(?,?)',(digest,raw));number=self.db.execute('SELECT last_insert_rowid()').fetchone()[0]-1
         if len(raw)<1024:
             self.cache[digest]=number
@@ -147,24 +156,33 @@ def raw_profile(rows,n,w,countable,known):
 
 
 def build(config,output,regions=None,full=False,measurement=None):
+    global ACTIVE_GUARD
     started=time.monotonic();config=Path(config).resolve();cfg=json.loads(config.read_text());output=Path(output).resolve()
+    research=Path(cfg.get('research_root','/root/projects/kmeromics')).resolve()
+    if output.is_relative_to(HERE.parent):raise ValueError('Generated data must be outside the browser Git checkout')
+    if output.is_relative_to(research):raise ValueError('Generated data must be outside the read-only research repository')
     ids=[s['id'] for s in cfg['species']]
     if len(set(ids))!=len(ids):raise ValueError('Duplicate species ID')
     for s in cfg['species']:
         for name in [s['id'],*s['expected_chromosome_lengths']]:
             if not re.fullmatch('[A-Za-z0-9_.-]+',name) or '..' in name:raise ValueError('Unsafe reference identifier')
     fingerprint=hashlib.sha256(json_bytes(cfg)).hexdigest()
-    builder_fingerprint=hashlib.sha256(b''.join((HERE/name).read_bytes() for name in ('compact.py','twobit.py','build.py','profile_containers.py'))).hexdigest()
+    builder_fingerprint=hashlib.sha256(b''.join((HERE/name).read_bytes() for name in ('compact.py','twobit.py','build.py','profile_containers.py','sqlite_source.py','catalog_encode.py','resource_guard.py','catalog_validation.py','../validation/validate_compact.py'))).hexdigest()
     if full and not cfg.get('synthetic'):
         if not measurement:raise ValueError('Full build disabled: run and review a representative real subset first')
         evidence=json.loads(Path(measurement).read_text())
         if evidence.get('builder_sha256')!=builder_fingerprint:raise ValueError('Builder changed since subset measurement; remeasure first')
         if not evidence.get('validation',{}).get('passed') or not evidence.get('validation',{}).get('against_sources') or not evidence.get('real_data') or evidence.get('config_sha256')!=fingerprint or not evidence['projection'].get('usable') or evidence['projection']['total_bytes']>=1_000_000_000:
             raise ValueError('Matching measured real subset with projected package below 1 GB required')
+        reserve=int(cfg.get('resources',{}).get('reserve_free_gib',0)*1024**3);budget_path=output.parent
+        while not budget_path.exists():budget_path=budget_path.parent
+        if reserve and evidence['projection'].get('workspace_logical_bytes',0)>shutil.disk_usage(budget_path).free-reserve-64*1024**2:raise ValueError('Measured logical workspace exceeds available disk after reserve; full build disabled')
         for filename,sha in evidence.get('source_hashes',{}).items():
             if base.digest(filename)!=sha:raise ValueError('Source changed since subset measurement: '+filename)
     if output.exists():raise ValueError('Output exists; select a new version')
     output.parent.mkdir(parents=True,exist_ok=True)
+    ACTIVE_GUARD=resources.Guard(output.parent,int(cfg.get('resources',{}).get('reserve_free_gib',0)*1024**3));ACTIVE_GUARD.check()
+    final_audit=sqlite_source.audit(cfg,base) if cfg.get('final_map') else None
     regions=regions or ({s['id']:{ch:[(0,n)] for ch,n in s['expected_chromosome_lengths'].items()} for s in cfg['species']} if full else subset_regions(cfg))
     regions={sp:{ch:union(ivs) for ch,ivs in chroms.items()} for sp,chroms in regions.items()}
     inventories={s['id']:s['expected_chromosome_lengths'] for s in cfg['species']}
@@ -174,16 +192,17 @@ def build(config,output,regions=None,full=False,measurement=None):
     if output.is_relative_to(HERE.parent):raise ValueError('Generated data must be outside the browser Git checkout')
     if output.is_relative_to(research):raise ValueError('Generated data must be outside the read-only research repository')
     if shutil.disk_usage(output.parent).free<256*1024*1024:raise ValueError('At least 256 MiB free needed for subset staging')
-    with tempfile.TemporaryDirectory(prefix='compact-map-',dir=output.parent) as temporary:
-        temp=Path(temporary);root=temp/'data';root.mkdir();db=sqlite3.connect(temp/'work.sqlite')
+    with tempfile.TemporaryDirectory(prefix='compact-map-',dir=output.parent) as temporary, ExitStack() as closers:
+        temp=Path(temporary);root=temp/'data';root.mkdir();db=sqlite3.connect(temp/'work.sqlite');closers.callback(db.close)
         db.execute('PRAGMA cache_size=-32768');db.execute('PRAGMA temp_store=FILE');db.execute('PRAGMA mmap_size=0')
-        db.executescript('''CREATE TABLE records(track INTEGER,chrom TEXT,start INTEGER,end INTEGER,ordinal INTEGER,core BLOB,meta BLOB);
+        ACTIVE_GUARD.watch(db)
+        db.executescript('''CREATE TABLE object_aliases(oid TEXT,track INTEGER,chrom TEXT,ordinal INTEGER); CREATE TABLE records(track INTEGER,chrom TEXT,start INTEGER,end INTEGER,ordinal INTEGER,core BLOB,meta BLOB);
           CREATE INDEX sorted_records ON records(track,chrom,start,end,ordinal);
           CREATE TABLE postings(shard TEXT,term INTEGER,track INTEGER,chrom TEXT,ordinal INTEGER);
           CREATE TABLE locators(track INTEGER,chrom TEXT,ordinal INTEGER,row_id INTEGER,PRIMARY KEY(track,chrom,ordinal)) WITHOUT ROWID;
         ''')
-        labels=Dictionary(db,'labels');values=Dictionary(db,'values');peak_temp=0;peak_allocated=0
-        census=sqlite3.connect(temp/'value-census.sqlite');census.execute('PRAGMA cache_size=-8192');census.execute('CREATE TABLE unique_values(digest BLOB PRIMARY KEY,size INTEGER) WITHOUT ROWID');census_cache=OrderedDict()
+        labels=Dictionary(db,'labels');values=Dictionary(db,'values');peak_temp=0;peak_allocated=0;sqlite_unique_id_bytes=0
+        census=sqlite3.connect(temp/'value-census.sqlite');closers.callback(census.close);ACTIVE_GUARD.watch(census);census.execute('PRAGMA cache_size=-8192');census.execute('CREATE TABLE unique_values(digest BLOB PRIMARY KEY,size INTEGER) WITHOUT ROWID');census_cache=OrderedDict()
         def census_value(value):
             raw=json_bytes(value);digest=hashlib.sha256(raw).digest()
             if digest not in census_cache:census.execute('INSERT OR IGNORE INTO unique_values VALUES(?,?)',(digest,len(raw)))
@@ -192,6 +211,7 @@ def build(config,output,regions=None,full=False,measurement=None):
                 if len(census_cache)>8192:census_cache.popitem(last=False)
         def temp_usage():
             nonlocal peak_temp,peak_allocated
+            ACTIVE_GUARD.check()
             peak_allocated=max(peak_allocated,sum(getattr(p.stat(),'st_blocks',math.ceil(p.stat().st_size/512))*512 for p in temp.rglob('*') if p.is_file() or p.is_dir()))
             peak_temp=max(peak_temp,sum(p.stat().st_size for p in temp.rglob('*') if p.is_file()))
         manifest=dict(schema_version=VERSION,dataset_version=cfg['dataset_version']+'-compact'+('' if full else '-subset'),synthetic=cfg.get('synthetic',False),
@@ -199,7 +219,9 @@ def build(config,output,regions=None,full=False,measurement=None):
                       profile_rules=dict(type='non-overlapping bins',coverage='union bp / actual bin bp',frequency='midpoint full records per Mb; coverage-only=null',mean_length='full record length; empty=null'),
                       attribution=cfg['attribution'],license=cfg['license'],excluded_inputs=cfg.get('excluded_inputs',[]),coverage_regions=regions,
                       storage='Typed columns, gzip chunks, shared dictionaries, UCSC 2bit byte parts')
-        profile_writer=profiles.Writer(root)
+        manifest['resource_reserve_bytes']=ACTIVE_GUARD.reserve
+        if final_audit:manifest['final_map_audit']=final_audit
+        profile_writer=profiles.Writer(root,guard=ACTIVE_GUARD)
         manifest['composition_denominators']={}
         for species in cfg['species']:
             sp=species['id'];denominator=0
@@ -214,7 +236,7 @@ def build(config,output,regions=None,full=False,measurement=None):
                     analyzed_chromosomes=s['analyzed_chromosomes'],not_analyzed_length=s['expected_length']-s['expected_analyzed_length'],
                     chromosomes=[dict(id=ch,length=n,analysis_scope='primary analyzed' if ch in primary else 'not analyzed',selectors=[],statistics={},block_chunks=[]) for ch,n in lengths.items()]))
             refpath=(config.parent/s['fasta']).resolve();source_hashes[str(refpath)]=base.digest(refpath)
-            manifest['references'][sp]=two.write_segments(refpath,aliases,regions.get(sp,{}),root/f'reference/{sp}.2bit.parts',root,full_lengths=lengths)
+            manifest['references'][sp]=two.write_segments(refpath,aliases,regions.get(sp,{}),root/f'reference/{sp}.2bit.parts',root,full_lengths=lengths,guard=ACTIVE_GUARD)
             reference_stats[sp]=manifest['references'][sp].pop('_full_stats');gc=manifest['references'][sp].pop('_gc')
             for ch,known in regions.get(sp,{}).items():
                 n=lengths[ch]
@@ -258,8 +280,9 @@ def build(config,output,regions=None,full=False,measurement=None):
                         if not target_species or not 0<=int(raw['target_start'])<int(raw['target_end'])<=target_species['expected_chromosome_lengths'].get(target_ch,0):raise ValueError('Candidate target coordinates invalid')
                     if fields is None and fmt=='coverage_flags':
                         booleans=('gene','pseudogene','exon','cds','intron','utr','ncrna','repeatmasker','te','rm_unknown','periodic','monomer','homology','known','independent','valid_seed','own_ge2','own_ge10','other_ge1','other_ge2','RepeatMasker','unknown_base')
-                        for field in raw:
+                        for field in (() if src.get('strict_flag_fields') else raw):
                             if field in booleans and field not in bitfields:bitfields.append(field)
+                        if len(bitfields)>32:raise ValueError('More than 32 flag fields')
                         descriptor['derived_fields']={f:bitfields.index(f) for f in bitfields}
                         if 'state' in raw:descriptor['state_fields']=['valid_seed','own_ge2','own_ge10','other_ge1','other_ge2','RepeatMasker','unknown_base']
                     full_count+=1
@@ -267,7 +290,9 @@ def build(config,output,regions=None,full=False,measurement=None):
                         census.commit();db.commit();temp_usage()
                         if shutil.disk_usage(output.parent).free<64*1024*1024:raise ValueError('Subset stopped below 64 MiB free; research inputs were not changed')
                     evidence={k:v for k,v in raw.items() if k not in ('start','end') and k not in descriptor['derived_fields'] and not(k=='state' and descriptor['state_fields'])}
-                    for value in evidence.values():census_value(value)
+                    for field,value in evidence.items():
+                        if fmt=='sqlite' and field==src['sqlite'].get('unique_id_field'):sqlite_unique_id_bytes+=len(json_bytes(value))
+                        else:census_value(value)
                     byte_size=len(json_bytes(evidence));full_raw+=byte_size
                     if not any(a<y and b>x for x,y in regions.get(sp,{}).get(ch,[])):continue
                     selected+=1;selected_raw+=byte_size
@@ -294,7 +319,8 @@ def build(config,output,regions=None,full=False,measurement=None):
                     core=struct.pack('<IIIIIIIIII d',a,b,ordinal,labels.intern(cls),labels.intern(sub),labels.intern(family),labels.intern(label),{'.':0,'+':1,'-':2,'?':3}[strand],flag,total,confidence)
                     meta=little_bytes(array('I',[values.intern(evidence[k]) for k in fields]))
                     db.execute('INSERT INTO records VALUES(?,?,?,?,?,?,?)',(track,ch,a,b,ordinal,core,meta))
-                    terms=set(v for v in (cls,family,label) if v)
+                    if row.get('scientific_id'):db.execute('INSERT INTO object_aliases VALUES(?,?,?,?)',(row['scientific_id'],track,ch,ordinal))
+                    terms=set(v for v in (cls,family,label,row.get('scientific_id')) if v)
                     if sub:terms.add(sub)
                     if cls in ('gene','pseudogene') and row.get('attributes'):
                         attrs=dict(x.split('=',1) for x in row['attributes'].split(';') if '=' in x)
@@ -359,6 +385,8 @@ def build(config,output,regions=None,full=False,measurement=None):
                         selector=manifest['selectors'].setdefault(sid,dict(kind=kind,label=label,role=t['role'],members=[]));member=dict(track=track,column=offset//4,value=identifier)
                         if member not in selector['members']:selector['members'].append(member)
                 if chunks:c['block_chunks'].append(track)
+        if cfg.get('scientific_catalog'):
+            catalog=module('compact_catalog_encoder','catalog_encode.py');catalog.encode(root,manifest,cfg,db,labels,values,ACTIVE_GUARD,base,profiles)
         for t in manifest['tracks']:
             for j,label in enumerate(('reference_known','independent_structure','classified','raw_repeatmasker')):
                 if not any(label in v.get('total_memberships',[]) or any(label in x for x in v.get('total_memberships_by_class',{}).values()) for v in t['views']):continue
@@ -421,7 +449,7 @@ def build(config,output,regions=None,full=False,measurement=None):
         # Shared dictionaries are independently compressed; metadata loads only on click.
         manifest['dictionaries']['labels']=labels.emit(root);manifest['dictionaries']['values']=values.emit(root)
         # Search locators: term dictionary ID, track, chromosome dictionary ID, row ID.
-        db.execute('CREATE INDEX search_shard ON postings(shard,term,track,chrom,ordinal)');manifest['search_pages']={}
+        db.execute('CREATE INDEX IF NOT EXISTS search_shard ON postings(shard,term,track,chrom,ordinal)');manifest['search_pages']={}
         for (shard,) in db.execute('SELECT DISTINCT shard FROM postings ORDER BY shard'):
             page=0;cursor=db.execute('SELECT p.term,p.track,p.chrom,l.row_id FROM postings p JOIN locators l ON l.track=p.track AND l.chrom=p.chrom AND l.ordinal=p.ordinal WHERE p.shard=? ORDER BY p.term,p.track,p.chrom,l.row_id',(shard,))
             while True:
@@ -435,6 +463,10 @@ def build(config,output,regions=None,full=False,measurement=None):
                 gzwrite(root/f'search/{shard}/{page}.bin.gz',little_bytes(encoded));page+=1
             manifest['search_pages'][shard]=page
         profile_writer.finish(manifest)
+        if final_audit:source_hashes.update(final_audit['source_sha256'])
+        if cfg.get('scientific_catalog'):
+            for filename,sha in source_hashes.items():
+                if base.digest(filename)!=sha:raise ValueError('Scientific input changed during build: '+filename)
         manifest['source_hashes']=source_hashes;write(root/'manifest.json',manifest);write(root/'build-config.json',cfg)
         temp_usage();breakdown=storage_breakdown(root)
         # Extrapolate measured data rates separately by track and metadata byte volume.
@@ -456,23 +488,37 @@ def build(config,output,regions=None,full=False,measurement=None):
                 reference_detail['packed_core']+=math.ceil(v['length']/4);reference_detail['n_blocks']+=8*v['n_blocks'];reference_detail['soft_mask']+=8*v['soft_blocks'];reference_detail['headers']+=16
                 reference_detail['iupac']+=(4*math.ceil(v['iupac_blocks']/256)+9*v['iupac_blocks']) if v['iupac_blocks'] else 0;reference_detail['unknown_lookup_index']+=8*v['n_blocks']
         reference=sum(reference_detail.values())
-        full_unique_bytes=census.execute('SELECT COALESCE(SUM(size),0) FROM unique_values').fetchone()[0]
+        full_unique_bytes=census.execute('SELECT COALESCE(SUM(size),0) FROM unique_values').fetchone()[0]+sqlite_unique_id_bytes
         subset_unique_bytes=db.execute('SELECT COALESCE(SUM(length(value)),0) FROM "values"').fetchone()[0]
         value_dictionary_bytes=sum(p.stat().st_size for p in (root/'dictionaries/values').rglob('*') if p.is_file())
         label_dictionary_bytes=breakdown['categories'].get('dictionaries',0)-value_dictionary_bytes
-        dictionary=math.ceil(value_dictionary_bytes*full_unique_bytes/max(1,subset_unique_bytes)+label_dictionary_bytes*record_ratio)
+        catalog_meta=manifest.get('scientific_catalog',{}).get('measurement',{});catalog_raw=catalog_meta.get('new_dictionary_raw_bytes',0);catalog_compressed=value_dictionary_bytes*catalog_raw/max(1,subset_unique_bytes)
+        dictionary=math.ceil((value_dictionary_bytes-catalog_compressed)*full_unique_bytes/max(1,subset_unique_bytes-catalog_raw)+label_dictionary_bytes*record_ratio)
         search=math.ceil(breakdown['categories'].get('search',0)*record_ratio)
         projection=dict(reference_bytes=reference,interval_bytes=projected_detail,metadata_id_bytes=projected_meta,dictionary_bytes=dictionary,search_bytes=search)
         assets=HERE.parent
         projection['application_bytes']=sum(p.stat().st_size for directory in (assets/'browser',assets/'docs') for p in directory.rglob('*') if p.is_file() and not p.is_relative_to(assets/'browser/data'))+(assets/'README.md').stat().st_size+(assets/'LICENSE').stat().st_size
         projection['profile_bytes']=math.ceil(breakdown['categories'].get('profiles',0)*full_sequence/max(1,sample_sequence))
+        if catalog_meta:
+            full_stats=catalog_meta['full'];exported=catalog_meta['exported'];rates={name:full_stats[name]['rows']/max(1,exported.get(name,{}).get('rows',0)) for name in full_stats}
+            kinds={'object_index':'objects','alias_index':'objects','family_index':'families','relationships':'relationships','members':'family_members','alignments':'family_alignment_evidence'}
+            member_rows=exported.get('family_members',{}).get('rows',0)
+            rates['family_members']=full_stats['family_members']['rows']/max(1,member_rows)
+            projection['catalog_index_bytes']=math.ceil(sum(size*rates.get(kinds.get(kind,''),1) for kind,size in catalog_meta['compressed_index_bytes'].items()))
+            attribute_ratio=sum(v['attribute_bytes'] for v in full_stats.values())/max(1,sum(v['attribute_bytes'] for v in exported.values()))
+            projection['catalog_dictionary_bytes']=math.ceil(catalog_compressed*attribute_ratio)
         projection['total_bytes']=sum(projection.values())+breakdown['categories'].get('other',0)+breakdown['categories'].get('catalogs',0)
         census.commit();census_size=(temp/'value-census.sqlite').stat().st_size
         projection['workspace_bytes']=max(math.ceil(max(0,peak_temp-breakdown['total_bytes']-census_size)*max(record_ratio,raw_ratio))+census_size+projection['total_bytes'],2*projection['total_bytes']);projection['method']='Measured compressed bytes per source row, raw-metadata-byte weighted dictionary ratio, exact full 2bit core; subset mask/index overhead scaled separately. No fixed per-record serialization padding.'
         projection['reference_breakdown_exact']=reference_detail
-        projection['dictionary_census']=dict(full_unique_raw_bytes=full_unique_bytes,subset_unique_raw_bytes=subset_unique_bytes,census_temporary_bytes=census_size)
+        projection['dictionary_census']=dict(full_unique_raw_bytes=full_unique_bytes,subset_unique_raw_bytes=subset_unique_bytes,census_temporary_bytes=census_size,ordered_sqlite_id_raw_bytes=sqlite_unique_id_bytes)
         projection['unsampled_tracks']=[r['source'] for r in scan if r['full_records'] and not r['subset_records']]
         projection['usable']=not projection['unsampled_tracks']
+        if catalog_meta:
+            projection['unsampled_relationship_kinds']=sorted(set(catalog_meta['full_relationship_kinds'])-set(catalog_meta['relationship_kinds']))
+            projection['unsampled_catalog_tables']=[name for name,stats in catalog_meta['full'].items() if stats['rows'] and not catalog_meta['exported'].get(name,{}).get('rows')]
+            projection['usable']=projection['usable'] and not projection['unsampled_relationship_kinds'] and not projection['unsampled_catalog_tables']
+            projection['catalog_method']='Measured index bytes per exported source row; dictionary bytes weighted by exact full vs exported attribute bytes. Graph degree/compressibility can vary; no full-build guarantee.'
         projection['workspace_logical_bytes']=projection['workspace_bytes']
         projection['filesystem_allocation_note']='Workspace projection is logical payload bytes. See measured allocated file/directory blocks separately; filesystem overhead changes with file count and chunk occupancy.'
         projection['limitations']='Projection is not a guarantee. Unseen families, unique metadata and dense loci can change ratios. Inspect per-track zero-sample counts and expand the subset before full build.'

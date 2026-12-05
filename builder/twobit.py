@@ -32,7 +32,7 @@ def words(file,values):
     for i in range(0,len(values),16384):file.write(struct.pack('>'+str(len(values[i:i+16384]))+'I',*values[i:i+16384]))
 
 
-def write_segments(fasta,aliases,regions,destination,root,full_lengths=None):
+def write_segments(fasta,aliases,regions,destination,root,full_lengths=None,guard=None):
     """Stream FASTA once; only chosen segments are encoded, preserving case."""
     destination=Path(destination);root=Path(root);destination.parent.mkdir(parents=True,exist_ok=True)
     entries=[]
@@ -71,6 +71,7 @@ def write_segments(fasta,aliases,regions,destination,root,full_lengths=None):
                 codes=record['carry']+text.encode('ascii').translate(CODES);stop=len(codes)//4*4
                 packed=bytearray(stop//4)
                 for i in range(0,stop,4):packed[i//4]=(codes[i]<<6)|(codes[i+1]<<4)|(codes[i+2]<<2)|codes[i+3]
+                if guard:guard.check(len(packed))
                 record['packed'].write(packed);record['carry']=codes[stop:];record['length']+=len(text)
             def finish(record):
                 if record['length']!=record['end']-record['start']:raise ValueError('FASTA segment incomplete')
@@ -78,6 +79,7 @@ def write_segments(fasta,aliases,regions,destination,root,full_lengths=None):
                     value=0
                     for i,c in enumerate(record['carry']):value|=c<<(6-2*i)
                     record['packed'].write(bytes([value]))
+                if guard:guard.check((record['length']+3)//4+8*(len(record['nstart'])+len(record['mstart']))+16)
                 at=out.tell();out.write(struct.pack('>II',record['length'],len(record['nstart'])))
                 ns=out.tell();words(out,record['nstart']);nz=out.tell();words(out,record['nsize'])
                 out.write(struct.pack('>I',len(record['mstart'])));ms=out.tell();words(out,record['mstart']);mz=out.tell();words(out,record['msize']);out.write(b'\0'*4)
@@ -90,6 +92,7 @@ def write_segments(fasta,aliases,regions,destination,root,full_lengths=None):
                     for j in range(0,len(record['istart']),256):
                         starts=record['istart'][j:j+256];sizes=record['isize'][j:j+256];codes=record['icode'][j:j+256]
                         path=root/'iupac'/destination.name/str(len(metadata))/f'{j//256}.bin';path.parent.mkdir(parents=True,exist_ok=True)
+                        if guard:guard.check(4+9*len(starts))
                         with path.open('wb') as f:f.write(struct.pack('<I',len(starts))+struct.pack('<'+str(len(starts))+'I',*starts)+struct.pack('<'+str(len(sizes))+'I',*sizes)+codes)
                         info['iupac_chunks'].append(dict(first=starts[0],end=starts[-1]+sizes[-1],path=str(path.relative_to(root))))
                 if record['nstart']:
@@ -97,6 +100,7 @@ def write_segments(fasta,aliases,regions,destination,root,full_lengths=None):
                     for j in range(0,len(record['nstart']),256):
                         starts=record['nstart'][j:j+256];sizes=record['nsize'][j:j+256]
                         path=root/'reference-masks'/destination.name/str(len(metadata))/f'{j//256}.bin';path.parent.mkdir(parents=True,exist_ok=True)
+                        if guard:guard.check(8*len(starts))
                         with path.open('wb') as f:
                             for a,z in zip(starts,sizes):f.write(struct.pack('<II',a,a+z))
                         info['unknown_chunks'].append(dict(first=starts[0],end=starts[-1]+sizes[-1],path=str(path.relative_to(root))))
@@ -137,7 +141,9 @@ def write_segments(fasta,aliases,regions,destination,root,full_lengths=None):
             for k in ('last_n','last_soft','last_iupac'):stats.pop(k)
         size=logical.stat().st_size;destination.mkdir(parents=True,exist_ok=True)
         with logical.open('rb') as f:
-            for i in range((size+PART-1)//PART):(destination/f'{i:05}.part').write_bytes(f.read(PART))
+            for i in range((size+PART-1)//PART):
+                if guard:guard.check(PART)
+                (destination/f'{i:05}.part').write_bytes(f.read(PART))
     return dict(format='UCSC twoBit v0',byte_order='big',size=size,part_size=PART,parts=str(destination.relative_to(root)),index_bytes=index_bytes,sequences=metadata,_gc=gc,_full_stats=full_stats)
 
 

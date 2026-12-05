@@ -113,3 +113,53 @@ python3 builder/build.py package "$GB_PROFILE_MAP" "$GB_PROFILE_MAP.zip"
 ```
 
 The original map, packed reference and external research inputs remain unchanged. Use new output/report/archive names on repeat runs. Processing uses one worker, a 32 MiB SQLite cache and numeric arrays for one category/chromosome/resolution at a time; complete genomes are not loaded into RAM. Allow one map copy, its optional ZIP, and a temporary SQLite table proportional to annotation rows. Actual runtime, peak RSS, visible temporary bytes, per-category storage and identity audit totals are written to the report; real-server requirements are not inferred from the artificial fixture. Validation independently scans annotation sources again. Full builds remain paused; this extension/report does not authorize one.
+
+## Final SQLite catalog: subset first
+
+The research input remains read-only; outputs are outside both repositories. This workflow scans/audits inputs but builds **only a representative subset**. Do not reuse an older measured report or start a full build.
+
+```bash
+cd /root/projects/genome-browser
+git pull --ff-only origin main
+
+GB_RELEASE_ROOT=/root/projects/kmeromics-map-releases
+GB_FINAL_CONFIG="$GB_RELEASE_ROOT/reports/ath-aly-final-catalog-v1.json"
+GB_FINAL_REGIONS="$GB_RELEASE_ROOT/reports/ath-aly-final-catalog-v1-regions.json"
+GB_FINAL_SUBSET="$GB_RELEASE_ROOT/final-catalog-v1-subset"
+mkdir -p "$GB_RELEASE_ROOT/reports"
+df -h "$GB_RELEASE_ROOT"
+
+# Inspect actual SQLite schema and verify the COMPLETE final overlay/totals.
+python3 builder/prepare_final.py builder/real-ath-aly.preliminary.json \
+  --research-root /root/projects/kmeromics \
+  --output "$GB_FINAL_CONFIG" \
+  > "$GB_RELEASE_ROOT/reports/final-catalog-v1-preflight.json"
+
+# Existing coordinate/gene/repeat/residual strata, plus scientific graph strata.
+python3 builder/prepare_final.py "$GB_FINAL_CONFIG" --regions \
+  --output "$GB_FINAL_REGIONS"
+
+# Single worker; 5 GiB free-space reserve is enforced from the prepared config.
+(
+  set -euo pipefail
+  ulimit -v 4194304
+  python3 builder/measure_subset.py "$GB_FINAL_CONFIG" "$GB_FINAL_SUBSET" \
+    --regions "$GB_FINAL_REGIONS" \
+    --report "$GB_RELEASE_ROOT/reports/final-catalog-v1-subset-measured.json" \
+    --package "$GB_FINAL_SUBSET.zip" \
+    > "$GB_RELEASE_ROOT/reports/final-catalog-v1-subset.log" 2>&1
+)
+
+# measure_subset already performs independent source/graph/reference validation
+# and packages only on success. It records actual ZIP bytes and stage resources.
+# Optional diagnostic revalidation (no rebuild; need not repeat after a pass):
+# python3 validation/validate_compact.py "$GB_FINAL_SUBSET" \
+#   --config "$GB_FINAL_CONFIG" \
+#   --report "$GB_RELEASE_ROOT/reports/final-catalog-v1-subset-validation.json"
+```
+
+Review the preflight and measurement JSON reports and free space before creating additional copies. The final-map audit reports exact chromosome and TOTAL coverage. The measurement includes catalog index/dictionary projection components and flags unsampled graph kinds/tables. It is not a guarantee of full-build size or disk fit; the 5 GiB reserve is a hard stop. The source must not have active WAL/journal sidecars; do not have the browser builder modify/checkpoint it. Reports/configuration may be retained, but no raw databases, genomes or generated maps enter Git.
+
+Optional annotations: if you used the biological-profile extension, preserve that functionality by running `builder/annotation_profiles.py` on the new validated subset, using the new final config and a fresh output/report/ZIP suffix, then validate and package that enriched map as in the preceding section. It copies one map and rebuilds annotation profiles only; it now honors the map's reserve. This optional stage is separate to avoid unnecessary copies on the 11 GiB server. No old input, old map or reference is deleted automatically.
+
+For a revised physical SQLite schema, supply `--adapters /absolute/path/to/adapters.json` on the preparation command; see [canonical adapter contracts](FINAL_SQLITE_INTEGRATION.md). The same mappings are used by import, relationship export and validation. The generated report lists absent optional library tables as unavailable. Do not substitute the catalog's initial TSV snapshots for current SQLite data.

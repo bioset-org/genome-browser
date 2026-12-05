@@ -1,0 +1,152 @@
+{
+  "schema_version": "2.0.0",
+  "real_data": false,
+  "subset": true,
+  "full_build_started": false,
+  "storage": {
+    "allocated_bytes": 434176,
+    "allocated_categories": {
+      "catalog": 4096,
+      "dictionaries": 8192,
+      "intervals": 57344,
+      "metadata": 57344,
+      "other": 65536,
+      "profiles": 8192,
+      "reference": 57344,
+      "reference-masks": 12288,
+      "search": 163840
+    },
+    "categories": {
+      "catalog": 1119,
+      "dictionaries": 1892,
+      "intervals": 1275,
+      "metadata": 627,
+      "other": 60330,
+      "profiles": 5678,
+      "reference": 50171,
+      "reference-masks": 24,
+      "search": 1365
+    },
+    "directory_allocated_bytes": 471040,
+    "files": 81,
+    "resolutions": {
+      "1000": 2426,
+      "10000": 1742,
+      "100000": 1442,
+      "1000000": 34,
+      "500000": 34
+    },
+    "total_bytes": 122481,
+    "tracks": {
+      "0": {
+        "intervals": 57,
+        "metadata": 37
+      },
+      "1": {
+        "intervals": 55,
+        "metadata": 39
+      },
+      "10": {
+        "intervals": 56,
+        "metadata": 39
+      },
+      "11": {
+        "intervals": 93,
+        "metadata": 32
+      },
+      "12": {
+        "intervals": 133,
+        "metadata": 88
+      },
+      "13": {
+        "intervals": 185,
+        "metadata": 42
+      },
+      "2": {
+        "intervals": 58,
+        "metadata": 39
+      },
+      "3": {
+        "intervals": 56,
+        "metadata": 39
+      },
+      "4": {
+        "intervals": 94,
+        "metadata": 32
+      },
+      "5": {
+        "intervals": 133,
+        "metadata": 83
+      },
+      "6": {
+        "intervals": 185,
+        "metadata": 42
+      },
+      "7": {
+        "intervals": 57,
+        "metadata": 37
+      },
+      "8": {
+        "intervals": 55,
+        "metadata": 39
+      },
+      "9": {
+        "intervals": 58,
+        "metadata": 39
+      }
+    }
+  },
+  "projection": {
+    "application_bytes": 223095,
+    "catalog_dictionary_bytes": 1233,
+    "catalog_index_bytes": 1119,
+    "catalog_method": "Measured index bytes per exported source row; dictionary bytes weighted by exact full vs exported attribute bytes. Graph degree/compressibility can vary; no full-build guarantee.",
+    "dictionary_bytes": 673,
+    "dictionary_census": {
+      "census_temporary_bytes": 8192,
+      "full_unique_raw_bytes": 703,
+      "ordered_sqlite_id_raw_bytes": 167,
+      "subset_unique_raw_bytes": 5408
+    },
+    "filesystem_allocation_note": "Workspace projection is logical payload bytes. See measured allocated file/directory blocks separately; filesystem overhead changes with file count and chunk occupancy.",
+    "interval_bytes": 1294,
+    "limitations": "Projection is not a guarantee. Unseen families, unique metadata and dense loci can change ratios. Inspect per-track zero-sample counts and expand the subset before full build.",
+    "metadata_id_bytes": 640,
+    "method": "Measured compressed bytes per source row, raw-metadata-byte weighted dictionary ratio, exact full 2bit core; subset mask/index overhead scaled separately. No fixed per-record serialization padding.",
+    "profile_bytes": 17034,
+    "reference_breakdown_exact": {
+      "headers": 127,
+      "iupac": 0,
+      "n_blocks": 24,
+      "packed_core": 150002,
+      "soft_mask": 0,
+      "unknown_lookup_index": 24
+    },
+    "reference_bytes": 150177,
+    "search_bytes": 1384,
+    "total_bytes": 456979,
+    "unsampled_catalog_tables": [],
+    "unsampled_relationship_kinds": [],
+    "unsampled_tracks": [],
+    "usable": true,
+    "workspace_bytes": 898996,
+    "workspace_logical_bytes": 898996
+  },
+  "validation": {
+    "against_sources": true,
+    "checks": 42492,
+    "errors": [],
+    "manifest_sha256": "51218b02c9b159eb10db69126ed4fe0001f4073f272d5084cf56890cbc513b42",
+    "passed": true,
+    "schema_version": "2.0.0",
+    "synthetic": true,
+    "temporary_peak_allocated_bytes": 122880,
+    "temporary_peak_bytes": 115288
+  },
+  "peak_rss_mib": 20.87109375,
+  "peak_temporary_bytes": 494341,
+  "peak_temporary_allocated_bytes": 1277952,
+  "subset_archive_bytes": 371860,
+  "total_elapsed_seconds": 0.6402014359991881,
+  "description": "Artificial ATH/ALY-shaped catalog/overlay fixture only; not a real-data size or resource projection. Source fixture: tests/test_sqlite_integration.py; measurements: builder/measure_subset.py."
+}

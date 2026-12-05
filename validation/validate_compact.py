@@ -47,7 +47,7 @@ def validate(root,config=None):
             if len(cache)>16:cache.popitem(last=False)
         return cache[path][number-p[0]]
     with tempfile.TemporaryDirectory(prefix='compact-validation-',dir=root.parent) as temporary:
-        db=sqlite3.connect(Path(temporary)/'check.sqlite');db.execute('PRAGMA cache_size=-32768');db.execute('CREATE TABLE stored(track INTEGER,ordinal INTEGER,chrom TEXT,start INTEGER,end INTEGER,label INTEGER,flags INTEGER,totals INTEGER,fingerprint BLOB,PRIMARY KEY(track,ordinal))')
+        guard=compact.resources.Guard(root.parent,m.get('resource_reserve_bytes',0));guard.check();db=sqlite3.connect(Path(temporary)/'check.sqlite');guard.watch(db);db.execute('PRAGMA cache_size=-32768');db.execute('CREATE TABLE expected_scientific(oid TEXT PRIMARY KEY,track INTEGER,ordinal INTEGER,row_id INTEGER) WITHOUT ROWID');db.execute('CREATE TABLE stored(track INTEGER,ordinal INTEGER,chrom TEXT,start INTEGER,end INTEGER,label INTEGER,flags INTEGER,totals INTEGER,fingerprint BLOB,PRIMARY KEY(track,ordinal))')
         for t in m['tracks']:
             lengths={c['id']:c['length'] for s in m['species'] if s['id']==t['species'] for c in s['chromosomes']}
             for ch,chunks in t['chunks'].items():
@@ -63,6 +63,7 @@ def validate(root,config=None):
                         a,b=starts[i],ends[i];check(previous<=a<b<=lengths[ch],'Unsorted/out-of-bounds interval');previous=a
                         ordinal=struct.unpack_from('<I',raw,16+n*8+i*4)[0]
                         row={field:value('values',struct.unpack_from('<I',metadata,8+(j*n+i)*4)[0]) for j,field in enumerate(t['fields'])}
+                        if row.get('scientific_id'):db.execute('INSERT OR IGNORE INTO expected_scientific VALUES(?,?,?,?)',(row['scientific_id'],t['id'],ordinal,chunk['row_base']+i))
                         flags=struct.unpack_from('<I',raw,16+n*32+i*4)[0]
                         for field,bit in t.get('derived_fields',{}).items():row[field]=str((flags>>bit)&1)
                         if t.get('state_fields'):row['state']=str(sum(int(row[f])<<j for j,f in enumerate(t['state_fields'])))
@@ -145,6 +146,11 @@ def validate(root,config=None):
                                 if a<b:hashes[e['name']].update(text[a-pos:b-pos].encode('ascii'));counts[e['name']]+=b-a
                             pos=end
                 for e in entries:check(counts[e['name']]==e['length'] and hashes[e['name']].hexdigest()==e['sha256'],'Original FASTA differs from decoded twoBit '+e['name'])
+        if m.get('scientific_catalog'):
+            if config:
+                try:checks+=compact.module('validate_scientific_catalog','catalog_validation.py').validate(root,m,json.loads(Path(config).read_text()),value,db,compact.base)
+                except (ValueError,KeyError,IndexError,OSError,sqlite3.Error) as error:check(False,'Scientific catalog: '+str(error))
+            else:check(False,'Scientific catalog validation requires --config')
         temporary_peak=sum(p.stat().st_size for p in Path(temporary).rglob('*') if p.is_file());temporary_allocated=sum(getattr(p.stat(),'st_blocks',0)*512 for p in Path(temporary).rglob('*'));db.close()
     if m.get('biological_profiles'):
         if config:

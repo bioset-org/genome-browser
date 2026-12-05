@@ -116,15 +116,16 @@ def enrich(source,output,config,report):
         sha,name=line.split('  ',1);p=source/name;expected.add(name)
         if not p.resolve().is_relative_to(source) or compact.base.digest(p)!=sha:raise ValueError('Source map checksum mismatch')
     if expected!={p.relative_to(source).as_posix() for p in source.rglob('*') if p.is_file() and p.name!='SHA256SUMS'}:raise ValueError('Source map inventory mismatch')
-    output.parent.mkdir(parents=True,exist_ok=True);started=time.monotonic()
+    output.parent.mkdir(parents=True,exist_ok=True);guard=compact.resources.Guard(output.parent,m.get('resource_reserve_bytes',0));compact.ACTIVE_GUARD=guard;guard.check();started=time.monotonic()
     with tempfile.TemporaryDirectory(prefix='annotation-profiles-',dir=output.parent) as temporary:
-        db=sqlite3.connect(Path(temporary)/'annotations.sqlite')
+        db=sqlite3.connect(Path(temporary)/'annotations.sqlite');guard.watch(db)
         policies,sources,audit=ingest(db,m,cfg,config.parent)
         if not policies:raise ValueError('No supported annotation identities/categories in this map')
+        measured=compact.storage_breakdown(source);guard.check(measured['allocated_bytes']+measured['directory_allocated_bytes'])
         shutil.copytree(source,output)
         try:
             bio=dict(version=1,policies=policies,sources=sources,profiles={},audit=audit)
-            writer=compact.profiles.Writer(output,directory='profiles/biological-containers')
+            writer=compact.profiles.Writer(output,directory='profiles/biological-containers',guard=guard)
             for sid in policies:
                 bio['profiles'][sid]={}
                 for s in m['species']:
@@ -158,7 +159,7 @@ def validate(root,config):
     if not bio:return dict(checks=0,temporary_bytes=0,temporary_allocated_bytes=0)
     compact.profiles.validate_index(root,bio);cfg=json.loads(Path(config).read_text());checks=0
     with tempfile.TemporaryDirectory(prefix='annotation-validation-',dir=root.parent) as tmp:
-        db=sqlite3.connect(Path(tmp)/'check.sqlite');policies,sources,audit=ingest(db,m,cfg,Path(config).resolve().parent)
+        guard=compact.resources.Guard(root.parent,m.get('resource_reserve_bytes',0));guard.check();db=sqlite3.connect(Path(tmp)/'check.sqlite');guard.watch(db);policies,sources,audit=ingest(db,m,cfg,Path(config).resolve().parent)
         if policies!=bio['policies'] or sources!=bio['sources'] or audit!=bio['audit']:raise ValueError('Biological source identity audit differs')
         for sid,species in bio['profiles'].items():
             for sp,chroms in species.items():

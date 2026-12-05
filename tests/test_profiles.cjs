@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {File}=require('node:buffer'),{webcrypto}=require('node:crypto');
 const context={window:{},TextDecoder,TextEncoder,URL,AbortController,crypto:webcrypto,Blob,Response,DecompressionStream,location:{href:'https://test.invalid/'}};
 vm.createContext(context);context.globalThis=context;
-for(const name of ['profiles','sequence','compact','data'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../browser/js/',name+'.js'),'utf8'),context);
+for(const name of ['profiles','sequence','catalog','compact','data'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../browser/js/',name+'.js'),'utf8'),context);
 for(const name of ['GenomeProfiles','GenomeSequence','KmerData'])context[name]=context.window[name];
 const P=context.GenomeProfiles;
 const values=P.normalize([{start:0,end:1000,coverage:0,count:0,mean_length:null},{start:1000,end:2000,coverage:10,count:2,mean_length:50}],0,3000,1000,2500,{countable:true});

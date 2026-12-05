@@ -432,7 +432,9 @@ def package(data, destination):
                 entries[prefix+'/'+p.relative_to(directory).as_posix()]=p
     entries['README.md']=Path(__file__).resolve().parents[1]/'README.md'
     entries['APPLICATION_LICENSE.txt']=Path(__file__).resolve().parents[1]/'LICENSE'
-    needed=sum(p.stat().st_size for p in entries.values())+len(entries)*512+64*1024**2
+    reserve=int(json.loads((data/'manifest.json').read_text()).get('resource_reserve_bytes',0))
+    if any(p.suffix in ('.sqlite','.sqlite3','.db') or p.name.endswith(('-wal','-journal','-shm')) for p in data.rglob('*') if p.is_file()):raise ValueError('Research databases must not be published in browser packages')
+    needed=reserve+sum(p.stat().st_size for p in entries.values())+len(entries)*512+64*1024**2
     if shutil.disk_usage(destination.parent).free<needed:raise ValueError('Insufficient free space for archive plus 64 MiB headroom')
     with tempfile.TemporaryDirectory(prefix='map-package-',dir=destination.parent) as temporary:
         archive=Path(temporary)/'release.zip'

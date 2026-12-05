@@ -8,11 +8,13 @@ window.GenomeProfiles=(()=>{
   if(bio?.policies[sid]&&bio.profiles[sid]?.[sp])return {countable:true,...bio.policies[sid]};
   if(s.kind==='total')return {countable:false,reason:'Union of overlapping categories; no single biological counting unit'};
   const members=(s.members||[]).map(v=>m.tracks[v.track]).filter(t=>!sp||t.species===sp);
+  if(members.some(t=>t.source?.final_overlay))return {countable:false,reason:'Authoritative final overlay union; runs are not biological counting units'};
+  if(members.some(t=>t.source?.format==='sqlite'&&!t.countable))return {countable:false,reason:'Catalog object footprints and envelopes are descriptive. Use final_evidence for accepted coverage; biological counts are not asserted.'};
   if(members.some(t=>!t.countable))return {countable:false,reason:'Coverage-only flags, merged evidence or union intervals; not original elements'};
   if(s.role==='annotation'||members.some(t=>t.role==='annotation'))return {countable:false,reason:'Biological counting requires the annotation-profile update (identity and multipart audit)'};
   if(m.schema_version!=='2.0.0'&&s.counting_unit!=='source records')return {countable:false,reason:'No verified original-element counting unit in this package'};
   if(m.schema_version==='2.0.0'&&!members.length)return {countable:false,reason:'Category absent for this species'};
-  return {countable:true,unit:s.role==='evidence'?'candidate evidence records':'original structural elements',reason:''};
+  return {countable:true,unit:members.some(t=>t.role==='evidence')||(!members.length&&s.role==='evidence')?'candidate evidence records':'original structural elements',reason:''};
  }
  function normalize(rows,a,b,w,length,cap,gc=false){
   const bins=new Map(rows.map(r=>[r.start,r])),out=[];
