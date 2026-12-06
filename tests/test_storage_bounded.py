@@ -39,10 +39,10 @@ class Dictionaries(unittest.TestCase):
 
 class Budget(unittest.TestCase):
  def test_allocated_budget_reserve_and_released_space(self):
-  free=20*1024**3
+  free=41*1024**3
   with patch.object(compact.resources.shutil,'disk_usage') as usage:
    usage.return_value=type('Disk',(),{'free':free})();guard=compact.resources.Guard('/tmp',5*1024**3)
-   usage.return_value.free=free-6*1024**3
+   usage.return_value.free=free-15*1024**3
    with self.assertRaisesRegex(ValueError,'allocated disk budget'):guard.check()
    usage.return_value.free=free-1024**3;guard.check()
    usage.return_value.free=5*1024**3

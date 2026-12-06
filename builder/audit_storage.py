@@ -36,7 +36,7 @@ if __name__=='__main__':
        'class/family/label search postings repeat string, coordinates and full hash identifier', 'five dense numeric JSON resolutions per family/chromosome',
        'reference expanded to uppercase ASCII and soft masking discarded', 'serialized records, membership, chunk and search copies simultaneously held in SQLite and output'],
        interpretation='The 108 GB figure was a conservative model, not measured workspace. The model and JSON production engine are retired.',
-       replacement='Use select_subset.py followed by measure_subset.py. Full real build remains gated by validated measured results below 1 GB.')
+       replacement='Use select_subset.py followed by measure_subset.py. Full real build uses verified scientific/engineering evidence under the current 2 GB distribution policy; see docs/FULL_BUILD.md.')
     if a.legacy_report:
         report=json.loads(a.legacy_report.read_text());result['reported_legacy_estimate']=report.get('streaming_estimate',report)
     text=json.dumps(result,indent=2)+'\n'

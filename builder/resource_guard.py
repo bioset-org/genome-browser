@@ -5,9 +5,9 @@ import shutil
 GIB=1024**3
 
 class Guard:
-    def __init__(self,path,reserve=0,budget=6*GIB,initial_allocated=0):
-        self.path=Path(path);self.reserve=int(reserve);self.budget=min(6*GIB,int(budget))
-        if self.budget<=0:raise ValueError('Allocated disk budget must be positive; maximum is 6 GiB')
+    def __init__(self,path,reserve=0,budget=15*GIB,initial_allocated=0):
+        self.path=Path(path);self.reserve=int(reserve);self.budget=min(15*GIB,int(budget))
+        if self.budget<=0:raise ValueError('Allocated disk budget must be positive; maximum is 15 GiB')
         self.initial_free=shutil.disk_usage(self.path).free;self.initial_allocated=int(initial_allocated);self.peak_allocated_bytes=self.initial_allocated
     def check(self,additional=0):
         free=shutil.disk_usage(self.path).free

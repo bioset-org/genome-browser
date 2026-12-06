@@ -49,6 +49,6 @@ def project(phases,scan,projection,catalog=None,validation_temporary=None):
     return dict(method='max(live output + stage tables/census/journal, output + validation, output + ZIP); 25% engineering margin',
                 peak_simultaneous_bytes=peak,planning_allocated_bytes=upper,phases=result,
                 includes_validation=validation is not None,sqlite_allocation_measured=supported,
-                eligible=supported and validation is not None and upper<=6*GIB,
-                budget_bytes=6*GIB,headroom_bytes=HEADROOM,
-                limitations='Measured rates extrapolate unique dictionaries, indexes and graph degree. Runtime 6 GiB budget and 5 GiB reserve remain hard stops. A resource benchmark is not a new source validation.')
+                eligible=supported and validation is not None and upper<=15*GIB,
+                budget_bytes=15*GIB,headroom_bytes=HEADROOM,
+                limitations='Measured rates extrapolate unique dictionaries, indexes and graph degree. Runtime 15 GiB budget and 5 GiB reserve remain hard stops. A resource benchmark is not a new source validation.')

@@ -1,3 +1,5 @@
+> Policy update: current ceilings are **15 GiB additional workspace / 2 GB distribution**, with the same hard **5 GiB reserve**. The 6 GiB/1 GB discussion below records the earlier engineering target and its audit. Bounded/lossless optimizations remain unchanged. Use [FULL_BUILD.md](FULL_BUILD.md) to authorize the complete map from existing evidence without repeating subset validation.
+
 # Bounded storage for the final ATH/ALY catalog
 
 ## Observed result and audit

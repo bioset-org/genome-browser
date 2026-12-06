@@ -27,7 +27,8 @@ def _prepare(base,output,research,adapters=None):
     compact.ACTIVE_GUARD=compact.resources.Guard(parent,5*1024**3);compact.ACTIVE_GUARD.check()
     schema=sqlite_source.inspect(catalog,adapters);manifest=json.loads((final/'manifest.json').read_text())
     cfg['engine']='compact';cfg['research_root']=str(root);cfg.setdefault('resources',{})['reserve_free_gib']=5
-    cfg['resources']['max_additional_gib']=6
+    cfg['resources']['max_additional_gib']=15
+    cfg['resources']['distribution_limit_bytes']=2_000_000_000
     cfg['base_dataset_version']=cfg['dataset_version'];cfg['dataset_version']='ath-aly-structural-map-v1'
     cfg['scientific_catalog']=dict(path=str(catalog),adapters=adapters or {},expected_sha256=compact.base.digest(catalog),aliases=ALIASES,schema_inspection=schema,producer_files=dict(catalog='ml/build_structural_object_catalog.py',coordinate_map='ml/build_structural_map_v1.py',library='ml/import_structural_library_links.py'))
     cfg['final_map']=dict(overlay=str(final/'overlay.tsv.gz'),coverage=str(final/'coverage.tsv'),manifest=str(final/'manifest.json'),expected_totals=EXPECTED)

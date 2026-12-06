@@ -1,3 +1,5 @@
+> Current full-map workflow: [FULL_BUILD.md](FULL_BUILD.md) reuses the completed real subset and optimized benchmark under the 15 GiB / 2 GB policy, retaining the 5 GiB reserve. The older subset/engineering commands below remain available for diagnosis; do not rerun them solely because limits changed.
+
 # Server commands: audit and measure a subset only
 
 The three directories are independent:

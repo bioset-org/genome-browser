@@ -1,3 +1,5 @@
+> Current Compact Schema 2 full-build, independent validation and static deployment preparation commands: [FULL_BUILD.md](FULL_BUILD.md). Preparation does not deploy live.
+
 > Historical v1 implementation notes. Compact v2 is the current production architecture; use COMPACT_FORMAT.md, STORAGE_AUDIT.md and REAL_BUILD_COMMANDS.md. Retired estimates and JSON production instructions below are not current build guidance.
 
 # Rebuild and distribution

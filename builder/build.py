@@ -433,13 +433,22 @@ def package(data, destination):
     entries['README.md']=Path(__file__).resolve().parents[1]/'README.md'
     entries['APPLICATION_LICENSE.txt']=Path(__file__).resolve().parents[1]/'LICENSE'
     manifest=json.loads((data/'manifest.json').read_text());reserve=max(0 if manifest.get('synthetic') else 5*1024**3,int(manifest.get('resource_reserve_bytes',0)))
+    if manifest.get('subset') is False and not manifest.get('synthetic'):
+        proof_path=data/'validation.json'
+        if not proof_path.is_file():raise ValueError('Full map needs independent validation; run prepare_release.py with its report')
+        proof=json.loads(proof_path.read_text())
+        config_sha=hashlib.sha256(json.dumps(json.loads((data/'build-config.json').read_text()),ensure_ascii=True,separators=(',',':'),sort_keys=True,allow_nan=False).encode()).hexdigest()
+        if proof.get('config_sha256')!=config_sha:raise ValueError('Full validation configuration fingerprint mismatch')
+        if not proof.get('passed') or not proof.get('against_sources') or proof.get('manifest_sha256')!=digest(data/'manifest.json') or proof.get('source_hashes')!=manifest.get('source_hashes'):raise ValueError('Matching full independent validation is required before packaging')
     import importlib.util
     spec=importlib.util.spec_from_file_location('package_resources',Path(__file__).with_name('resource_guard.py'));resources=importlib.util.module_from_spec(spec);spec.loader.exec_module(resources)
     owned=sum(p.stat().st_blocks*512 for p in data.rglob('*'))
-    guard=resources.Guard(destination.parent,reserve,min(6*1024**3,manifest.get('resource_additional_budget_bytes',6*1024**3)),owned)
+    guard=resources.Guard(destination.parent,reserve,min(15*1024**3,manifest.get('resource_additional_budget_bytes',15*1024**3)),owned)
     if any(p.suffix in ('.sqlite','.sqlite3','.db') or p.name.endswith(('-wal','-journal','-shm')) for p in data.rglob('*') if p.is_file()):raise ValueError('Research databases must not be published in browser packages')
     payload=sum(p.stat().st_size for p in entries.values())+len(entries)*512
     guard.check(payload)
+    limit=min(2_000_000_000,int(manifest.get('distribution_limit_bytes',2_000_000_000)))
+    if payload>limit:raise ValueError('Distributable ZIP estimate exceeds the 2 GB limit; scientific data have not been filtered')
     needed=reserve+payload+64*1024**2
     if shutil.disk_usage(destination.parent).free<needed:raise ValueError('Insufficient free space for archive plus 64 MiB headroom')
     with tempfile.TemporaryDirectory(prefix='map-package-',dir=destination.parent) as temporary:
@@ -455,6 +464,7 @@ def package(data, destination):
                 sums.append(f'{digest(p)}  {name}\n')
             checksum_info=zipfile.ZipInfo('SHA256SUMS',date_time=(2020,1,1,0,0,0));checksum_info.external_attr=0o644<<16
             z.writestr(checksum_info,''.join(sums))
+        if archive.stat().st_size>limit:raise ValueError('Distributable ZIP exceeds the 2 GB limit')
         shutil.move(str(archive),str(destination))
 
 

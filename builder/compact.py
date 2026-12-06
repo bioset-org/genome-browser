@@ -31,6 +31,7 @@ HERE=Path(__file__).resolve().parent
 def module(name,file):
     spec=importlib.util.spec_from_file_location(name,HERE/file);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 base=module('compact_base','build.py');two=module('compact_twobit','twobit.py');profiles=module('compact_profiles','profile_containers.py');sqlite_source=module('compact_sqlite','sqlite_source.py');resources=module('compact_resources','resource_guard.py')
+authorization=module('compact_full_authorization','full_authorization.py')
 store=module('compact_dictionary_store','dictionary_store.py');workspace=module('compact_workspace','workspace_plan.py')
 ACTIVE_GUARD=None
 VERSION='2.0.0';ROWS=4096;DICT_BYTES=256*1024;WINDOWS=(1000,10000,100000,500000,1000000)
@@ -140,14 +141,19 @@ def profile_rows(root,manifest,members,ch):
     return heapq.merge(*(stream(member) for member in members))
 
 
-def build(config,output,regions=None,full=False,measurement=None):
+def builder_fingerprint():
+    names=('compact.py','twobit.py','build.py','profile_containers.py','sqlite_source.py','catalog_encode.py','resource_guard.py','catalog_validation.py','dictionary_store.py','workspace_plan.py','full_authorization.py','../validation/validate_compact.py')
+    return hashlib.sha256(b''.join((HERE/name).read_bytes() for name in names)).hexdigest()
+
+
+def build(config,output,regions=None,full=False,measurement=None,authorization_path=None):
     global ACTIVE_GUARD
     previous=ACTIVE_GUARD
-    try:return _build(config,output,regions,full,measurement)
+    try:return _build(config,output,regions,full,measurement,authorization_path)
     finally:ACTIVE_GUARD=previous
 
 
-def _build(config,output,regions=None,full=False,measurement=None):
+def _build(config,output,regions=None,full=False,measurement=None,authorization_path=None):
     global ACTIVE_GUARD
     started=time.monotonic();config=Path(config).resolve();cfg=json.loads(config.read_text());output=Path(output).resolve()
     research=Path(cfg.get('research_root','/root/projects/kmeromics')).resolve()
@@ -159,21 +165,32 @@ def _build(config,output,regions=None,full=False,measurement=None):
         for name in [s['id'],*s['expected_chromosome_lengths']]:
             if not re.fullmatch('[A-Za-z0-9_.-]+',name) or '..' in name:raise ValueError('Unsafe reference identifier')
     fingerprint=hashlib.sha256(json_bytes(cfg)).hexdigest()
-    builder_fingerprint=hashlib.sha256(b''.join((HERE/name).read_bytes() for name in ('compact.py','twobit.py','build.py','profile_containers.py','sqlite_source.py','catalog_encode.py','resource_guard.py','catalog_validation.py','dictionary_store.py','workspace_plan.py','../validation/validate_compact.py'))).hexdigest()
+    builder_fingerprint_value=builder_fingerprint()
+    full_authorization=None
+    if authorization_path and (not full or measurement or regions):raise ValueError('Authorization requires --allow-full with no subset regions or measurement override')
     if full and not cfg.get('synthetic'):
-        if not measurement:raise ValueError('Full build disabled: run and review a representative real subset first')
-        evidence=json.loads(Path(measurement).read_text())
-        if evidence.get('builder_sha256')!=builder_fingerprint:raise ValueError('Builder changed since subset measurement; remeasure first')
-        if not evidence.get('validation',{}).get('passed') or not evidence.get('validation',{}).get('against_sources') or not evidence.get('real_data') or evidence.get('config_sha256')!=fingerprint or not evidence['projection'].get('usable') or not evidence['projection'].get('workspace_plan',{}).get('eligible') or evidence['projection']['total_bytes']>=1_000_000_000:
-            raise ValueError('Matching measured real subset with projected package below 1 GB required')
-        reserve=max(0 if cfg.get('synthetic') else 5*1024**3,int(cfg.get('resources',{}).get('reserve_free_gib',0)*1024**3));budget_path=output.parent
-        while not budget_path.exists():budget_path=budget_path.parent
-        if reserve and evidence['projection'].get('workspace_logical_bytes',0)>shutil.disk_usage(budget_path).free-reserve-64*1024**2:raise ValueError('Measured logical workspace exceeds available disk after reserve; full build disabled')
-        for filename,sha in evidence.get('source_hashes',{}).items():
-            if base.digest(filename)!=sha:raise ValueError('Source changed since subset measurement: '+filename)
+        if authorization_path:
+            full_authorization=authorization.verify_receipt(authorization_path,config,builder_fingerprint_value,base.digest,output.parent)
+        else:
+            if not measurement:raise ValueError('Full build disabled: supply a verified authorization or matching source-validated measurement')
+            evidence=json.loads(Path(measurement).read_text());plan=evidence.get('projection',{}).get('workspace_plan',{})
+            if evidence.get('builder_sha256')!=builder_fingerprint_value:raise ValueError('Builder changed since measurement; reuse validated science plus optimized benchmark through authorize_full.py')
+            if not evidence.get('validation',{}).get('passed') or not evidence.get('validation',{}).get('against_sources') or not evidence.get('real_data') or evidence.get('config_sha256')!=fingerprint or not evidence.get('projection',{}).get('usable'):
+                raise ValueError('Matching source-validated real subset required')
+            limit=min(2_000_000_000,int(cfg.get('resources',{}).get('distribution_limit_bytes',2_000_000_000)))
+            budget=min(15*1024**3,int(cfg.get('resources',{}).get('max_additional_gib',15)*1024**3))
+            allocation=authorization.positive(plan.get('planning_allocated_bytes'),'workspace allocation')
+            if not plan.get('includes_validation') or not plan.get('sqlite_allocation_measured') or allocation>budget or authorization.positive(evidence['projection'].get('total_bytes'),'distribution projection')>limit:raise ValueError('Measured plan exceeds 15 GiB / 2 GB policy or lacks allocated-stage validation accounting')
+            probe=output.parent
+            while not probe.exists():probe=probe.parent
+            reserve=max(5*1024**3,int(cfg.get('resources',{}).get('reserve_free_gib',5)*1024**3))
+            if shutil.disk_usage(probe).free<reserve+allocation+64*1024**2:raise ValueError('Insufficient free space after the hard 5 GiB reserve')
+            if not evidence.get('source_hashes'):raise ValueError('Source fingerprints missing')
+            for filename,checksum in evidence['source_hashes'].items():
+                if base.digest(filename)!=checksum:raise ValueError('Source changed since measurement: '+filename)
     if output.exists():raise ValueError('Output exists; select a new version')
     output.parent.mkdir(parents=True,exist_ok=True)
-    ACTIVE_GUARD=resources.Guard(output.parent,max(0 if cfg.get('synthetic') else 5*1024**3,int(cfg.get('resources',{}).get('reserve_free_gib',0)*1024**3)),min(6*1024**3,int(cfg.get('resources',{}).get('max_additional_gib',6)*1024**3)));ACTIVE_GUARD.check()
+    ACTIVE_GUARD=resources.Guard(output.parent,max(0 if cfg.get('synthetic') else 5*1024**3,int(cfg.get('resources',{}).get('reserve_free_gib',0)*1024**3)),min(15*1024**3,int(cfg.get('resources',{}).get('max_additional_gib',15)*1024**3)));ACTIVE_GUARD.check()
     final_audit=sqlite_source.audit(cfg,base) if cfg.get('final_map') else None
     regions=regions or ({s['id']:{ch:[(0,n)] for ch,n in s['expected_chromosome_lengths'].items()} for s in cfg['species']} if full else subset_regions(cfg))
     regions={sp:{ch:union(ivs) for ch,ivs in chroms.items()} for sp,chroms in regions.items()}
@@ -221,6 +238,8 @@ def _build(config,output,regions=None,full=False,measurement=None):
                       attribution=cfg['attribution'],license=cfg['license'],excluded_inputs=cfg.get('excluded_inputs',[]),coverage_regions=regions,
                       storage='Typed columns, gzip chunks, shared dictionaries, UCSC 2bit byte parts')
         manifest['resource_reserve_bytes']=ACTIVE_GUARD.reserve;manifest['resource_additional_budget_bytes']=ACTIVE_GUARD.budget
+        manifest['distribution_limit_bytes']=min(2_000_000_000,int(cfg.get('resources',{}).get('distribution_limit_bytes',2_000_000_000)))
+        if full_authorization:manifest['full_build_authorization']=full_authorization
         if final_audit:manifest['final_map_audit']=final_audit
         profile_writer=profiles.Writer(root,guard=ACTIVE_GUARD)
         manifest['composition_denominators']={}
@@ -567,7 +586,7 @@ def _build(config,output,regions=None,full=False,measurement=None):
         projection['workspace_logical_bytes']=projection['workspace_bytes']
         projection['filesystem_allocation_note']='Phase model extrapolates measured SQLite allocated pages and live output; 25% engineering margin. Independent validation must be measured separately before eligibility.'
         projection['limitations']='Projection is not a guarantee. Unseen families, unique metadata and dense loci can change ratios. Inspect per-track zero-sample counts and expand the subset before full build.'
-        report=dict(schema_version=VERSION,real_data=not cfg.get('synthetic',False),config_sha256=fingerprint,builder_sha256=builder_fingerprint,subset=not full,
+        report=dict(schema_version=VERSION,real_data=not cfg.get('synthetic',False),config_sha256=fingerprint,builder_sha256=builder_fingerprint_value,subset=not full,
                     selected_sequence_bp=sample_sequence,full_sequence_bp=full_sequence,source_counts=scan,source_hashes=source_hashes,storage=breakdown,projection=projection,reference_census=reference_stats,
                     peak_temporary_bytes=peak_temp,peak_temporary_allocated_bytes=peak_allocated,peak_filesystem_additional_bytes=ACTIVE_GUARD.peak_allocated_bytes,temporary_measurement='Visible owned staging files sampled at checkpoints; brief/unlinked SQLite transients can be missed',peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,
                     elapsed_seconds=time.monotonic()-started,full_build_started=full,storage_phases=phase_measurements,
@@ -604,5 +623,7 @@ def storage_breakdown(root):
     return result
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('config',type=Path);p.add_argument('output',type=Path);p.add_argument('--regions',type=Path);p.add_argument('--allow-full',action='store_true');p.add_argument('--measurement-report',type=Path)
-    a=p.parse_args();result=build(a.config,a.output,json.loads(a.regions.read_text()) if a.regions else None,a.allow_full,a.measurement_report);print(json.dumps(result,indent=2))
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('config',type=Path);p.add_argument('output',type=Path);p.add_argument('--regions',type=Path);p.add_argument('--allow-full',action='store_true');p.add_argument('--measurement-report',type=Path);p.add_argument('--authorization',type=Path);p.add_argument('--report',type=Path)
+    a=p.parse_args();result=build(a.config,a.output,json.loads(a.regions.read_text()) if a.regions else None,a.allow_full,a.measurement_report,a.authorization)
+    if a.report:write(a.report,result)
+    print(json.dumps(result,indent=2))

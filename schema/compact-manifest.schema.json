@@ -254,7 +254,15 @@
     "resource_additional_budget_bytes": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 6442450944
+      "maximum": 16106127360
+    },
+    "distribution_limit_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2000000000
+    },
+    "full_build_authorization": {
+      "type": "object"
     }
   }
 }

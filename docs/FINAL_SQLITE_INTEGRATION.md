@@ -1,3 +1,5 @@
+> Current execution instructions: [FULL_BUILD.md](FULL_BUILD.md). The original subset validation and optimized benchmark can now authorize a full build at 15 GiB / 2 GB while retaining 5 GiB free. Earlier subset-only gates and measurements below are historical.
+
 # Final structural map: read-only SQLite integration
 
 ## Inputs and audited contracts

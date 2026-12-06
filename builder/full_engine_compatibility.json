@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "current_builder_sha256": "89532a23b8f53c2f4d66d0e8ffb0bdedb754a0fb5a9b122bdf252fdde04ece0f",
+  "validated_builders": [
+    "445dfa5bb96d93b0eff601d688195ba97071b41de81b51ab2030128c89cdf557",
+    "fefca63e8024e98698dc1742510ea0f4c2c6be4437b70b70ab9ab2436d2ea438"
+  ],
+  "optimized_builders": [
+    "fefca63e8024e98698dc1742510ea0f4c2c6be4437b70b70ab9ab2436d2ea438"
+  ],
+  "reviewed_change": "15 GiB / 2 GB resource policy, evidence authorization, validation provenance and release preparation; scientific import, classification and lossless encoders unchanged"
+}

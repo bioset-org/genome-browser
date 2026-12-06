@@ -42,7 +42,7 @@ def validate(root,config=None):
     dictionary_reader=compact.store.Reader(root,m)
     value=dictionary_reader.value
     with tempfile.TemporaryDirectory(prefix='compact-validation-',dir=root.parent) as temporary:
-        owned=compact.storage_breakdown(root);guard=compact.resources.Guard(root.parent,max(0 if m.get('synthetic') else 5*1024**3,m.get('resource_reserve_bytes',0)),min(6*1024**3,m.get('resource_additional_budget_bytes',6*1024**3)),owned['allocated_bytes']+owned['directory_allocated_bytes']);guard.check();db=sqlite3.connect(Path(temporary)/'check.sqlite');guard.watch(db);db.execute('PRAGMA cache_size=-32768');db.execute('CREATE TABLE expected_scientific(oid TEXT PRIMARY KEY,track INTEGER,ordinal INTEGER,row_id INTEGER) WITHOUT ROWID');db.execute('CREATE TABLE stored(track INTEGER,ordinal INTEGER,chrom TEXT,start INTEGER,end INTEGER,label INTEGER,flags INTEGER,totals INTEGER,fingerprint BLOB,PRIMARY KEY(track,ordinal))')
+        owned=compact.storage_breakdown(root);guard=compact.resources.Guard(root.parent,max(0 if m.get('synthetic') else 5*1024**3,m.get('resource_reserve_bytes',0)),min(15*1024**3,m.get('resource_additional_budget_bytes',15*1024**3)),owned['allocated_bytes']+owned['directory_allocated_bytes']);guard.check();db=sqlite3.connect(Path(temporary)/'check.sqlite');guard.watch(db);db.execute('PRAGMA cache_size=-32768');db.execute('CREATE TABLE expected_scientific(oid TEXT PRIMARY KEY,track INTEGER,ordinal INTEGER,row_id INTEGER) WITHOUT ROWID');db.execute('CREATE TABLE stored(track INTEGER,ordinal INTEGER,chrom TEXT,start INTEGER,end INTEGER,label INTEGER,flags INTEGER,totals INTEGER,fingerprint BLOB,PRIMARY KEY(track,ordinal))')
         for t in m['tracks']:
             lengths={c['id']:c['length'] for s in m['species'] if s['id']==t['species'] for c in s['chromosomes']}
             for ch,chunks in t['chunks'].items():
@@ -153,7 +153,13 @@ def validate(root,config=None):
                 annotation=compact.module('validate_annotation_profiles','annotation_profiles.py');result=annotation.validate(root,config);checks+=result['checks'];temporary_peak=max(temporary_peak,result['temporary_bytes']);temporary_allocated=max(temporary_allocated,result['temporary_allocated_bytes'])
             except (ValueError,KeyError,OSError,struct.error) as error:check(False,'Biological profiles: '+str(error))
         else:check(False,'Biological profile source validation requires --config')
-    return dict(temporary_peak_bytes=temporary_peak,temporary_peak_allocated_bytes=temporary_allocated,passed=not errors,checks=checks,errors=errors,against_sources=bool(config),synthetic=m['synthetic'],schema_version=m['schema_version'],manifest_sha256=compact.base.digest(root/'manifest.json'))
+    config_fingerprint=compact.authorization.sha(json.loads(Path(config).read_text())) if config else None
+    if config and m.get('subset') is False:check(config_fingerprint==compact.authorization.sha(json.loads((root/'build-config.json').read_text())),'Full validation configuration differs from the build configuration')
+    source_hashes={}
+    if config:
+        for filename,expected_sha in m.get('source_hashes',{}).items():
+            actual_sha=compact.base.digest(filename);source_hashes[filename]=actual_sha;check(actual_sha==expected_sha,'Source fingerprint changed during full validation: '+filename)
+    return dict(temporary_peak_bytes=temporary_peak,temporary_peak_allocated_bytes=temporary_allocated,config_sha256=config_fingerprint,source_hashes=source_hashes,passed=not errors,checks=checks,errors=errors,against_sources=bool(config),synthetic=m['synthetic'],schema_version=m['schema_version'],manifest_sha256=compact.base.digest(root/'manifest.json'))
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('map',type=Path);p.add_argument('--config',type=Path);p.add_argument('--report',type=Path);a=p.parse_args();result=validate(a.map,a.config);text=json.dumps(result,indent=2)+'\n'
