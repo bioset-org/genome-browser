@@ -17,6 +17,9 @@ function files(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e
   const relations=await pkg.catalogRelations('OsingleATH');assert.equal(relations.rows[0].object_b,'Otarget');assert.equal(JSON.parse(relations.rows[0].attributes).identity,97.1);
   const target=await pkg.catalogObject('Otarget');assert.equal(target.start,150000);assert(target.context_only);assert.equal(target.relationship_status,'context only; relationships not exported');
   const familySelector=Object.keys(pkg.manifest.selectors).find(s=>pkg.manifest.selectors[s].scientific_family_id==='Fseed');assert.equal((await pkg.profiles('ATH','NC_test.1',familySelector,1000,70000,72000)).reduce((n,r)=>n+r.covered_bp,0),2000);
+  assert.equal((await pkg.search('operiodic')).rows.length,1,'Scientific object index preserves case-insensitive identifier search');
+  assert.equal((await pkg.search('fseed')).rows.length,1,'Sparse family search preserves case-insensitive identifiers');
+  assert.equal((await pkg.search('CDHIT_PRIMARY_SEED:CLUSTER1')).rows.length,1,'Namespace-label search shares the same physical family list');
   const family=await pkg.catalogFamily('Fseed');assert.equal(family.namespace,'CDHIT_primary_seed');assert.equal(family.details.member_count,2);
   const members=await pkg.catalogFamilyMembers('Fseed');assert.equal(members.rows.length,2);assert(members.rows.some(r=>r.object_id==='Operiodic'));
   const alignment=await pkg.catalogFamilyAlignments('Fseed');assert.equal(alignment.rows[0].evalue,1e-20);assert.equal(alignment.rows[0].match_class,'partial');

@@ -163,3 +163,63 @@ Review the preflight and measurement JSON reports and free space before creating
 Optional annotations: if you used the biological-profile extension, preserve that functionality by running `builder/annotation_profiles.py` on the new validated subset, using the new final config and a fresh output/report/ZIP suffix, then validate and package that enriched map as in the preceding section. It copies one map and rebuilds annotation profiles only; it now honors the map's reserve. This optional stage is separate to avoid unnecessary copies on the 11 GiB server. No old input, old map or reference is deleted automatically.
 
 For a revised physical SQLite schema, supply `--adapters /absolute/path/to/adapters.json` on the preparation command; see [canonical adapter contracts](FINAL_SQLITE_INTEGRATION.md). The same mappings are used by import, relationship export and validation. The generated report lists absent optional library tables as unavailable. Do not substitute the catalog's initial TSV snapshots for current SQLite data.
+
+## Bounded storage engineering benchmarks
+
+Use these commands **instead of repeating the complete scientific validation solely to measure engineering changes**. They preserve the validated map and all research inputs. They use fresh output names; do not overwrite existing releases. Run them sequentially. The scientific source remains `/root/projects/kmeromics/`; all generated files remain under `/root/projects/kmeromics-map-releases/`.
+
+```bash
+cd /root/projects/genome-browser
+git pull --ff-only origin main
+
+GB_RELEASE_ROOT=/root/projects/kmeromics-map-releases
+GB_VALIDATED_SUBSET="$GB_RELEASE_ROOT/final-catalog-v1-subset"
+GB_VALIDATED_REPORT="$GB_RELEASE_ROOT/reports/final-catalog-v1-subset-measured.json"
+GB_FINAL_CONFIG="$GB_RELEASE_ROOT/reports/ath-aly-final-catalog-v1.json"
+GB_TRANSPORT_SUBSET="$GB_RELEASE_ROOT/final-catalog-v1-dictionary-benchmark"
+GB_ENGINE_SUBSET="$GB_RELEASE_ROOT/final-catalog-v1-engine-probe"
+df -h "$GB_RELEASE_ROOT"
+
+python3 builder/audit_storage.py "$GB_VALIDATED_REPORT" \
+  --output "$GB_RELEASE_ROOT/reports/final-catalog-v1-workspace-audit.json"
+
+# Dictionary-only lossless transformation; no catalog/FASTA scan or source revalidation.
+# The 5 GiB reserve and 6 GiB additional-space budget are enforced.
+(
+  set -euo pipefail
+  ulimit -v 4194304
+  /usr/bin/time -v python3 builder/benchmark_storage.py "$GB_VALIDATED_SUBSET" \
+    --source-report "$GB_VALIDATED_REPORT" \
+    --output "$GB_TRANSPORT_SUBSET" \
+    --report "$GB_RELEASE_ROOT/reports/final-catalog-v1-dictionary-benchmark.json" \
+    > "$GB_RELEASE_ROOT/reports/final-catalog-v1-dictionary-benchmark.log" 2>&1
+)
+
+# Engineering build only: same scientific configuration and measured regions.
+# Reads the sources, runs the new builder, records stage allocation, skips the
+# long independent validation. It does not start a full build or authorize one.
+(
+  set -euo pipefail
+  ulimit -v 4194304
+  /usr/bin/time -v python3 builder/benchmark_storage.py "$GB_VALIDATED_SUBSET" \
+    --source-report "$GB_VALIDATED_REPORT" \
+    --config "$GB_FINAL_CONFIG" \
+    --engine-probe \
+    --output "$GB_ENGINE_SUBSET" \
+    --report "$GB_RELEASE_ROOT/reports/final-catalog-v1-engine-probe.json" \
+    > "$GB_RELEASE_ROOT/reports/final-catalog-v1-engine-probe.log" 2>&1
+)
+```
+
+The existing configuration is deliberately unchanged for a comparable engine probe. It receives the new default bounded track processing, dictionary storage, graph streaming and family indexing. Future configurations from `prepare_final.py` additionally order the scientific object import by the existing region index and flush chromosome staging. No query changes or reclassification are applied to the measured inputs behind the user's back.
+
+Inspect `projection.total_bytes`, `projection.dictionary_bytes`, `projection.catalog_dictionary_bytes`, `projection.catalog_index_bytes`, `projection.search_bytes`, `projection.workspace_plan.phases`, `projection.workspace_plan.planning_allocated_bytes`, `storage_phases`, `peak_filesystem_additional_bytes` and `peak_rss_mib` in the engine report. The dictionary report separately contains `dictionary_breakdown`, `peak_digest_stage_allocated_bytes` and `peak_additional_allocated_bytes`. A missing/ineligible workspace plan or a target above budget is a stop condition, not permission to delete scientific data. Engine-only validation remains explicitly unperformed.
+
+Optional packaging of the **transport-equivalent** subset, after its benchmark succeeds:
+
+```bash
+python3 builder/build.py package "$GB_TRANSPORT_SUBSET" \
+  "$GB_RELEASE_ROOT/final-catalog-v1-dictionary-benchmark.zip"
+```
+
+This packages the updated local application, transformed dictionary pages and original validated payloads. Its fresh `validation.json` records transport equivalence and links the old source validation; it does not pretend that the four-hour source validation ran again. Do not package the engine-only probe as a scientific release. See [BOUNDED_STORAGE.md](BOUNDED_STORAGE.md) for the exact accounting and remaining measurement limits. These commands contain no full build and delete no old maps, archives or research files.

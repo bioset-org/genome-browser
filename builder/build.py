@@ -432,15 +432,22 @@ def package(data, destination):
                 entries[prefix+'/'+p.relative_to(directory).as_posix()]=p
     entries['README.md']=Path(__file__).resolve().parents[1]/'README.md'
     entries['APPLICATION_LICENSE.txt']=Path(__file__).resolve().parents[1]/'LICENSE'
-    reserve=int(json.loads((data/'manifest.json').read_text()).get('resource_reserve_bytes',0))
+    manifest=json.loads((data/'manifest.json').read_text());reserve=max(0 if manifest.get('synthetic') else 5*1024**3,int(manifest.get('resource_reserve_bytes',0)))
+    import importlib.util
+    spec=importlib.util.spec_from_file_location('package_resources',Path(__file__).with_name('resource_guard.py'));resources=importlib.util.module_from_spec(spec);spec.loader.exec_module(resources)
+    owned=sum(p.stat().st_blocks*512 for p in data.rglob('*'))
+    guard=resources.Guard(destination.parent,reserve,min(6*1024**3,manifest.get('resource_additional_budget_bytes',6*1024**3)),owned)
     if any(p.suffix in ('.sqlite','.sqlite3','.db') or p.name.endswith(('-wal','-journal','-shm')) for p in data.rglob('*') if p.is_file()):raise ValueError('Research databases must not be published in browser packages')
-    needed=reserve+sum(p.stat().st_size for p in entries.values())+len(entries)*512+64*1024**2
+    payload=sum(p.stat().st_size for p in entries.values())+len(entries)*512
+    guard.check(payload)
+    needed=reserve+payload+64*1024**2
     if shutil.disk_usage(destination.parent).free<needed:raise ValueError('Insufficient free space for archive plus 64 MiB headroom')
     with tempfile.TemporaryDirectory(prefix='map-package-',dir=destination.parent) as temporary:
         archive=Path(temporary)/'release.zip'
         with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_STORED,allowZip64=True) as z:
             sums=[]
             for name,p in sorted(entries.items()):
+                guard.check(p.stat().st_size)
                 info=zipfile.ZipInfo(name,date_time=(2020,1,1,0,0,0));info.external_attr=0o644<<16
                 info.file_size=p.stat().st_size
                 with p.open('rb') as source,z.open(info,'w') as target:

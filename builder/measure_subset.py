@@ -32,6 +32,8 @@ if __name__=='__main__':
         report['subset_archive_bytes']=a.package.stat().st_size
         report['peak_temporary_bytes']=max(report['peak_temporary_bytes'],actual['total_bytes']+report['subset_archive_bytes'])
     report['peak_temporary_allocated_bytes']=max(report['peak_temporary_allocated_bytes'],actual['allocated_bytes']+actual['directory_allocated_bytes']+report['validation']['temporary_peak_allocated_bytes'],actual['allocated_bytes']+actual['directory_allocated_bytes']+(a.package.stat().st_blocks*512 if a.package and a.package.exists() else 0))
+    report['projection']['workspace_plan']=compact.workspace.project([p for p in report['storage_phases'] if 'sqlite_tables' in p],report['source_counts'],report['projection'],json.loads((a.output/'manifest.json').read_text()).get('scientific_catalog',{}).get('measurement'),report['validation']['temporary_peak_allocated_bytes'])
+    report['projection']['workspace_bytes']=report['projection']['workspace_plan']['planning_allocated_bytes'];report['projection']['workspace_logical_bytes']=report['projection']['workspace_bytes']
     report['peak_rss_mib']=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024
     report['total_elapsed_seconds']=time.monotonic()-started
     compact.write(a.report,report);print(json.dumps(report,indent=2))

@@ -228,6 +228,33 @@
           "type": "object"
         }
       }
+    },
+    "dictionary_codecs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "codec",
+          "templates",
+          "atoms"
+        ],
+        "properties": {
+          "codec": {
+            "const": "lossless-json-template-v1"
+          },
+          "templates": {
+            "type": "string"
+          },
+          "atoms": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "resource_additional_budget_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 6442450944
     }
   }
 }

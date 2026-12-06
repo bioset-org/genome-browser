@@ -53,3 +53,31 @@ New builds write compressed tiles directly into containers without first creatin
 ## Optional scientific catalog indexes
 
 `scientific_catalog` extends schema 2.0.0 with shared-dictionary scientific IDs and paged object/family/alias metadata, using the same independent gzip member containers and byte-slice access. Numeric index pages contain Uint32 `(label_id,value_id)` pairs; relationship/alignment pages contain shared value IDs; membership pages contain `(object_label_id,role_label_id)` pairs. Core locators avoid storing a second detailed interval for catalog objects already represented. Context-only targets carry validated coordinates without claiming detailed subset data. See [the full contract](FINAL_SQLITE_INTEGRATION.md). `final_map_audit` records complete-source overlay/table agreement, separately from subset statistics and the unchanged original classified totals. `resource_reserve_bytes` carries the reserve through validation and packaging. Old maps do not require these optional fields.
+
+## Lossless shared dictionary templates (optional)
+
+New bounded builders set:
+
+```json
+{"dictionary_codecs":{"values":{"codec":"lossless-json-template-v1","templates":"json_templates","atoms":"json_atoms"}}}
+```
+
+The same independently gzipped JSON-array pages and `[first,end,path]` ID ranges remain in `dictionaries`. Labels, atoms and templates are unencoded pools. Legacy packages without `dictionary_codecs` retain their original interpretation. The updated browser and Python validator decode either form lazily. Bundle the updated application with encoded packages.
+
+An encoded value is one of:
+
+| Record | Decoded result |
+|---|---|
+| `[0,value]` | Literal scalar/string |
+| `[3,label_id]` | Exact shared label string |
+| `[1,template_id,...refs]` | Original JSON **text**, preserving its lexical form |
+| `[2,template_id,...refs]` | Native JSON object/array |
+| `[4,template_id,...atom_ids]` | Original delimiter string, such as GFF attributes |
+
+Templates contain `refs.length + 1` literal strings, including field names, punctuation, whitespace and original escaping of keys. JSON refs are raw-token atom IDs, `['L',label_id]` for exact canonical JSON label strings, or `['V',earlier_value_id]` for a canonical string already in ordinary metadata. Value references are backward-only. Canonical unsigned 32-bit numeric tokens use `-(2*n+1)`; quoted canonical decimal integers use `-(2*n+2)`. Other numbers/escapes remain raw atoms. GFF refs are exact raw substrings; no percent decoding, delimiter rewriting or field sorting occurs. Native values follow the existing canonical JSON representation. JSON text, including large integer and confidence/e-value spellings, is never normalized by a parse/stringify cycle.
+
+SQLite staging stores SHA-256 identities and integer IDs, not raw dictionary BLOBs. Final pages are emitted append-only as the dictionary grows, with approximately 256 KiB target uncompressed pages (a single larger evidence value remains intact). Shared ordinary and catalog pools are flushed at the phase boundary, allowing actual compressed incremental bytes to be measured instead of allocating total compression by a raw-size fraction. See [BOUNDED_STORAGE.md](BOUNDED_STORAGE.md).
+
+New scientific family details may include `coordinate_pages`: existing indexed-gzip catalog members containing flat Uint32 `(track_id,chromosome_inventory_index,physical_row_id)` triples, unique within the family. Both stable family IDs and namespace-label searches resolve to that one sparse list; older packages continue to use ordinary search postings. Membership-role pages and alignment evidence are retained separately and unchanged. The list is validated exactly against the exported member objects' validated locators, including aliases, without counting context-only objects as physical intervals. It does not introduce family density pyramids or new coverage assumptions.
+
+Scientific catalog descriptors may set `object_index_casefold` and `object_search`. Only the object-index shard key is computed from the lower-case ID; its dictionary key retains the exact original scientific ID. Exact metadata lookup still compares the original ID. Case-insensitive search scans that same bounded shard for all matching identities and uses their physical locators, without a second global posting list. Older descriptors retain their original SHA-256 shard and search conventions. No ID or scientific namespace is rewritten.

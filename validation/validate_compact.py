@@ -39,15 +39,10 @@ def validate(root,config=None):
             h=hashlib.sha256()
             for a in range(0,s['length'],1000):h.update(reader.read(name,a,min(s['length'],a+1000)).encode('ascii'))
             check(h.hexdigest()==s['sha256'],'Decoded bases/case/IUPAC mismatch '+name)
-    cache=OrderedDict()
-    def value(pool,number):
-        p=next(p for p in m['dictionaries'][pool] if p[0]<=number<p[1]);path=p[2]
-        if path not in cache:
-            cache[path]=json.loads(gzip.decompress((root/path).read_bytes()))
-            if len(cache)>16:cache.popitem(last=False)
-        return cache[path][number-p[0]]
+    dictionary_reader=compact.store.Reader(root,m)
+    value=dictionary_reader.value
     with tempfile.TemporaryDirectory(prefix='compact-validation-',dir=root.parent) as temporary:
-        guard=compact.resources.Guard(root.parent,m.get('resource_reserve_bytes',0));guard.check();db=sqlite3.connect(Path(temporary)/'check.sqlite');guard.watch(db);db.execute('PRAGMA cache_size=-32768');db.execute('CREATE TABLE expected_scientific(oid TEXT PRIMARY KEY,track INTEGER,ordinal INTEGER,row_id INTEGER) WITHOUT ROWID');db.execute('CREATE TABLE stored(track INTEGER,ordinal INTEGER,chrom TEXT,start INTEGER,end INTEGER,label INTEGER,flags INTEGER,totals INTEGER,fingerprint BLOB,PRIMARY KEY(track,ordinal))')
+        owned=compact.storage_breakdown(root);guard=compact.resources.Guard(root.parent,max(0 if m.get('synthetic') else 5*1024**3,m.get('resource_reserve_bytes',0)),min(6*1024**3,m.get('resource_additional_budget_bytes',6*1024**3)),owned['allocated_bytes']+owned['directory_allocated_bytes']);guard.check();db=sqlite3.connect(Path(temporary)/'check.sqlite');guard.watch(db);db.execute('PRAGMA cache_size=-32768');db.execute('CREATE TABLE expected_scientific(oid TEXT PRIMARY KEY,track INTEGER,ordinal INTEGER,row_id INTEGER) WITHOUT ROWID');db.execute('CREATE TABLE stored(track INTEGER,ordinal INTEGER,chrom TEXT,start INTEGER,end INTEGER,label INTEGER,flags INTEGER,totals INTEGER,fingerprint BLOB,PRIMARY KEY(track,ordinal))')
         for t in m['tracks']:
             lengths={c['id']:c['length'] for s in m['species'] if s['id']==t['species'] for c in s['chromosomes']}
             for ch,chunks in t['chunks'].items():
@@ -151,7 +146,7 @@ def validate(root,config=None):
                 try:checks+=compact.module('validate_scientific_catalog','catalog_validation.py').validate(root,m,json.loads(Path(config).read_text()),value,db,compact.base)
                 except (ValueError,KeyError,IndexError,OSError,sqlite3.Error) as error:check(False,'Scientific catalog: '+str(error))
             else:check(False,'Scientific catalog validation requires --config')
-        temporary_peak=sum(p.stat().st_size for p in Path(temporary).rglob('*') if p.is_file());temporary_allocated=sum(getattr(p.stat(),'st_blocks',0)*512 for p in Path(temporary).rglob('*'));db.close()
+        temporary_peak=sum(p.stat().st_size for p in Path(temporary).rglob('*') if p.is_file());temporary_allocated=sum(getattr(p.stat(),'st_blocks',0)*512 for p in Path(temporary).rglob('*'));guard.check();temporary_allocated=max(temporary_allocated,guard.peak_allocated_bytes-owned['allocated_bytes']-owned['directory_allocated_bytes']);db.close()
     if m.get('biological_profiles'):
         if config:
             try:

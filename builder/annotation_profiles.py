@@ -106,6 +106,12 @@ def verify_original(root,m,sid,sp,ch,w,covered,valid):
 
 
 def enrich(source,output,config,report):
+    previous=compact.ACTIVE_GUARD
+    try:return _enrich(source,output,config,report)
+    finally:compact.ACTIVE_GUARD=previous
+
+
+def _enrich(source,output,config,report):
     source=Path(source).resolve();output=Path(output).resolve();config=Path(config).resolve();report=Path(report).resolve()
     if output.exists() or report.exists() or output.is_relative_to(source) or source.is_relative_to(output):raise ValueError('Choose fresh, separate output and report paths')
     if report.is_relative_to(source) or report.is_relative_to(output):raise ValueError('Keep runtime reports outside maps')
@@ -116,7 +122,7 @@ def enrich(source,output,config,report):
         sha,name=line.split('  ',1);p=source/name;expected.add(name)
         if not p.resolve().is_relative_to(source) or compact.base.digest(p)!=sha:raise ValueError('Source map checksum mismatch')
     if expected!={p.relative_to(source).as_posix() for p in source.rglob('*') if p.is_file() and p.name!='SHA256SUMS'}:raise ValueError('Source map inventory mismatch')
-    output.parent.mkdir(parents=True,exist_ok=True);guard=compact.resources.Guard(output.parent,m.get('resource_reserve_bytes',0));compact.ACTIVE_GUARD=guard;guard.check();started=time.monotonic()
+    output.parent.mkdir(parents=True,exist_ok=True);source_allocation=compact.storage_breakdown(source);guard=compact.resources.Guard(output.parent,max(0 if m.get('synthetic') else 5*1024**3,m.get('resource_reserve_bytes',0)),initial_allocated=source_allocation['allocated_bytes']+source_allocation['directory_allocated_bytes']);compact.ACTIVE_GUARD=guard;guard.check();started=time.monotonic()
     with tempfile.TemporaryDirectory(prefix='annotation-profiles-',dir=output.parent) as temporary:
         db=sqlite3.connect(Path(temporary)/'annotations.sqlite');guard.watch(db)
         policies,sources,audit=ingest(db,m,cfg,config.parent)

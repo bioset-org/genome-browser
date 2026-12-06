@@ -36,8 +36,9 @@ def rows(src,path,sp):
                 if 'species' in row.keys() and row['species']!=sp:raise ValueError('SQLite source query returned another species')
                 if options.get('unique_id_field'):
                     identity=row[options['unique_id_field']]
-                    if not isinstance(identity,str) or (previous_id is not None and identity<=previous_id):raise ValueError('Scientific IDs must be unique TEXT in stable ascending order')
-                    previous_id=identity
+                    key=(row['chromosome'],int(row['start']),int(row['end']),identity) if options.get('region_order') else identity
+                    if not isinstance(identity,str) or (previous_id is not None and key<=previous_id):raise ValueError('Scientific IDs require a strictly ordered source key (region plus ID, or ascending TEXT ID)')
+                    previous_id=key
                 yield ordinal,dict(row)
         finally:db.close()
 

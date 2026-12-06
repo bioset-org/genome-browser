@@ -2,7 +2,18 @@
 'use strict';
 window.GenomeCatalog={
  async catalogWords(locator,signal){const c=this.manifest.scientific_catalog,[part,offset,size]=locator,p=c.parts[part];if(!p||offset<0||size<=0||offset+size>p.size||p.size>1024*1024)throw Error('Invalid scientific catalog slice');const raw=await this.binary(p.path,signal,[offset,offset+size]);return new Uint32Array(raw.buffer,raw.byteOffset,raw.byteLength/4);},
- async catalogIndex(index,key,signal){signal?.throwIfAborted();const c=this.manifest.scientific_catalog;if(!c)return null;const shard=await KmerData.hashShard(new TextEncoder().encode(key));for(const locator of c[index][shard]||[]){const words=await this.catalogWords(locator,signal);for(let i=0;i<words.length;i+=2)if(await this.value('labels',words[i],signal)===key)return this.value('values',words[i+1],signal);}return null;},
+ async catalogIndex(index,key,signal){signal?.throwIfAborted();const c=this.manifest.scientific_catalog;if(!c)return null;const shard=await KmerData.hashShard(new TextEncoder().encode(index==='object_index'&&c.object_index_casefold?key.toLowerCase():key));for(const locator of c[index][shard]||[]){const words=await this.catalogWords(locator,signal);for(let i=0;i<words.length;i+=2)if(await this.value('labels',words[i],signal)===key)return this.value('values',words[i+1],signal);}return null;},
+ async *catalogObjectPostings(term,signal){
+  const c=this.manifest.scientific_catalog,key=term.toLowerCase(),shard=await KmerData.hashShard(new TextEncoder().encode(key));
+  for(const locator of c.object_index[shard]||[]){
+   const words=await this.catalogWords(locator,signal);
+   for(let i=0;i<words.length;i+=2){
+    if(String(await this.value('labels',words[i],signal)).toLowerCase()!==key)continue;
+    const object=await this.value('values',words[i+1],signal);
+    for(const [ti,ci,row] of object.locators||[]){const track=this.manifest.tracks[ti],sp=this.manifest.species.find(s=>s.id===track.species);yield {track,ch:sp.chromosomes[ci].id,row};}
+   }
+  }
+ },
  async scientificIdentifiers(record,signal){const ids=await this.catalogIndex('alias_index',record.id,signal);return ids?Promise.all(ids.map(id=>this.value('labels',id,signal))):[];},
  async catalogObject(identity,signal){
   const data=await this.catalogIndex('object_index',identity,signal);if(!data)throw Error('Scientific object is not exported in this measured package');

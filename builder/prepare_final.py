@@ -13,6 +13,12 @@ EXCLUDED=[r['catalog_kind'] for r in ALIASES]+['residual','coverage_run_exact_ev
 
 
 def prepare(base,output,research,adapters=None):
+    previous=compact.ACTIVE_GUARD
+    try:return _prepare(base,output,research,adapters)
+    finally:compact.ACTIVE_GUARD=previous
+
+
+def _prepare(base,output,research,adapters=None):
     base=Path(base).resolve();cfg=json.loads(base.read_text());root=Path(research).resolve();g=root/'results/genome_structure';catalog=g/'structural_objects_v1/catalog.sqlite';final=g/'structural_map_v1'
     if Path(output).resolve().is_relative_to(root):raise ValueError('Configuration output must be outside the read-only research repository')
     if cfg.get('scientific_catalog') or cfg.get('final_map'):raise ValueError('Base config already integrates a final catalog')
@@ -21,10 +27,11 @@ def prepare(base,output,research,adapters=None):
     compact.ACTIVE_GUARD=compact.resources.Guard(parent,5*1024**3);compact.ACTIVE_GUARD.check()
     schema=sqlite_source.inspect(catalog,adapters);manifest=json.loads((final/'manifest.json').read_text())
     cfg['engine']='compact';cfg['research_root']=str(root);cfg.setdefault('resources',{})['reserve_free_gib']=5
+    cfg['resources']['max_additional_gib']=6
     cfg['base_dataset_version']=cfg['dataset_version'];cfg['dataset_version']='ath-aly-structural-map-v1'
     cfg['scientific_catalog']=dict(path=str(catalog),adapters=adapters or {},expected_sha256=compact.base.digest(catalog),aliases=ALIASES,schema_inspection=schema,producer_files=dict(catalog='ml/build_structural_object_catalog.py',coordinate_map='ml/build_structural_map_v1.py',library='ml/import_structural_library_links.py'))
     cfg['final_map']=dict(overlay=str(final/'overlay.tsv.gz'),coverage=str(final/'coverage.tsv'),manifest=str(final/'manifest.json'),expected_totals=EXPECTED)
-    query='SELECT id AS scientific_id,species,chromosome,start,end,kind AS structural_class,strand AS orientation,label,source AS scientific_source,attributes AS scientific_attributes FROM objects WHERE species=:species AND kind NOT IN ('+','.join("'"+s+"'" for s in EXCLUDED)+') ORDER BY id'
+    query='SELECT id AS scientific_id,species,chromosome,start,end,kind AS structural_class,strand AS orientation,label,source AS scientific_source,attributes AS scientific_attributes FROM objects WHERE species=:species AND kind NOT IN ('+','.join("'"+s+"'" for s in EXCLUDED)+') ORDER BY chromosome,start,end,id'
     for species in cfg['species']:
         # Resolve relative old paths against the base config, never a new output parent.
         for key in ('fasta',):species[key]=str((base.parent/species[key]).resolve())
@@ -33,7 +40,7 @@ def prepare(base,output,research,adapters=None):
             if src.get('family_catalog'):src['family_catalog']=str((base.parent/src['family_catalog']).resolve())
         for key in ('status_partition','gff_validation'):
             if key in species:species[key]['path']=str((base.parent/species[key]['path']).resolve())
-        species['sources'].append(dict(id='scientific-objects',path=str(catalog),format='sqlite',sqlite=dict(query=query,adapters=adapters or {},unique_id_field='scientific_id'),role='evidence',coordinates='0-based-half-open',method='Authoritative read-only scientific object catalog; footprints are not coverage accounting',pipeline_version='structural_objects_v1',countable=False))
+        species['sources'].append(dict(id='scientific-objects',path=str(catalog),format='sqlite',sqlite=dict(query=query,adapters=adapters or {},unique_id_field='scientific_id',region_order=True),role='evidence',coordinates='0-based-half-open',method='Authoritative read-only scientific object catalog; footprints are not coverage accounting',pipeline_version='structural_objects_v1',countable=False))
         flags={'final_evidence':manifest['coverage_groups'],'final_residual':['residual']}
         flags.update({'final:'+field:[field] for field in manifest['coverage_groups']})
         species['sources'].append(dict(id='final-coordinate-overlay',path=str(final/'overlay.tsv.gz'),format='coverage_flags',role='evidence',coordinates='0-based-half-open',method='Authoritative exhaustive final evidence coordinate overlay',pipeline_version=manifest['version'],species_filter=species['id'],countable=False,partition=True,strict_flag_fields=True,final_overlay=True,coverage_flags=flags))

@@ -21,7 +21,8 @@ def validate(root,m,cfg,value,db,base):
     if source.audit(cfg,base)!=m['final_map_audit']:raise ValueError('Authoritative final overlay audit changed')
     db.execute('CREATE TABLE catalog_slices(part INTEGER,offset INTEGER,size INTEGER,PRIMARY KEY(part,offset))')
     db.execute('CREATE TABLE catalog_expected_objects(id TEXT PRIMARY KEY)');db.execute('CREATE TABLE catalog_expected_families(id TEXT PRIMARY KEY)')
-    db.execute('CREATE TABLE catalog_objects(id TEXT PRIMARY KEY)');db.execute('CREATE TABLE catalog_families(id TEXT PRIMARY KEY,payload INTEGER)')
+    db.execute('CREATE TABLE catalog_objects(id TEXT PRIMARY KEY,oid_label INTEGER)');db.execute('CREATE TABLE catalog_families(id TEXT PRIMARY KEY,payload INTEGER)')
+    db.execute('CREATE TABLE catalog_coords(oid INTEGER,t INTEGER,c INTEGER,r INTEGER,PRIMARY KEY(oid,t,c,r)) WITHOUT ROWID')
     core_cache=OrderedDict();core_cache_bytes=0
     def core_bytes(path):
         nonlocal core_cache_bytes
@@ -41,18 +42,18 @@ def validate(root,m,cfg,value,db,base):
         with path.open('rb') as f:f.seek(offset);raw=gzip.decompress(f.read(size))
         if len(raw)>64*1024**2 or len(raw)%4:raise ValueError('Invalid catalog numeric page')
         checks+=1;return struct.unpack('<'+str(len(raw)//4)+'I',raw)
-    def pairs(index):
+    def pairs(index,casefold=False):
         for shard,pages in index.items():
             for locator in pages:
                 words=read(locator)
                 if len(words)%2:raise ValueError('Malformed scientific identity index')
                 for identity,payload in zip(words[::2],words[1::2]):
-                    if hashlib.sha256(label(identity).encode()).hexdigest()[:2]!=shard:raise ValueError('Scientific index placed in wrong shard')
+                    if hashlib.sha256((label(identity).lower() if casefold else label(identity)).encode()).hexdigest()[:2]!=shard:raise ValueError('Scientific index placed in wrong shard')
                     yield identity,payload
-    for oid_id,payload in pairs(d['object_index']):
+    for oid_id,payload in pairs(d['object_index'],d.get('object_index_casefold',False)):
         oid=label(oid_id);obj=source_db.execute('SELECT * FROM objects WHERE id=?',(oid,)).fetchone();data=value('values',payload)
         if obj is None or label(data['id'])!=oid:raise ValueError('Unknown catalog object')
-        db.execute('INSERT INTO catalog_objects VALUES(?)',(oid,))
+        db.execute('INSERT INTO catalog_objects VALUES(?,?)',(oid,oid_id))
         for field in ('kind','label','source','strand'):
             if label(data[field])!=obj[field]:raise ValueError('Catalog object metadata changed')
         if value('values',data['attributes'])!=obj['attributes']:raise ValueError('Object attributes/confidence changed')
@@ -60,6 +61,7 @@ def validate(root,m,cfg,value,db,base):
             si,ci,a,b,strand=data['location'];species=m['species'][si]
             if (species['id'],species['chromosomes'][ci]['id'],a,b,['.','+','-','?'][strand])!=(obj['species'],obj['chromosome'],obj['start'],obj['end'],obj['strand']):raise ValueError('Catalog context location changed')
         for track,ci,row_id in data.get('locators',[]):
+            db.execute('INSERT INTO catalog_coords VALUES(?,?,?,?)',(oid_id,track,ci,row_id))
             t=m['tracks'][track];sp=next(s for s in m['species'] if s['id']==t['species']);ch=sp['chromosomes'][ci]['id']
             imported=db.execute('SELECT track,ordinal,row_id FROM expected_scientific WHERE oid=?',(oid,)).fetchone()
             if imported is not None:
@@ -93,6 +95,7 @@ def validate(root,m,cfg,value,db,base):
         for row in source_db.execute('SELECT * FROM library_references'):
             if db.execute('SELECT 1 FROM catalog_families WHERE id=?',(row['family_id'],)).fetchone():db.execute('INSERT INTO catalog_library_check VALUES(?,?)',(row['family_id'],json.dumps(dict(row))))
     db.execute('CREATE INDEX library_check_family ON catalog_library_check(fid)')
+    db.executescript('CREATE TABLE family_coords_expected(t INTEGER,c INTEGER,r INTEGER,PRIMARY KEY(t,c,r)) WITHOUT ROWID; CREATE TABLE family_coords_actual(t INTEGER,c INTEGER,r INTEGER,PRIMARY KEY(t,c,r)) WITHOUT ROWID;')
     for fid,payload in db.execute('SELECT id,payload FROM catalog_families ORDER BY id'):
         family=source_db.execute('SELECT * FROM families WHERE id=?',(fid,)).fetchone();data=value('values',payload)
         if family is None:raise ValueError('Unknown family identity')
@@ -105,6 +108,7 @@ def validate(root,m,cfg,value,db,base):
                 if key not in data or value('values',data[key])!=expected:raise ValueError('Library reference/status provenance changed')
         if data['details'] is not None:
             details=value('values',data['details']);count=alignments=0
+            db.execute('DELETE FROM family_coords_expected');db.execute('DELETE FROM family_coords_actual')
             for locator in details['members']:
                 words=read(locator)
                 for oid,role in zip(words[::2],words[1::2]):
@@ -112,6 +116,16 @@ def validate(root,m,cfg,value,db,base):
                     if not db.execute('SELECT 1 FROM catalog_objects WHERE id=?',(label(oid),)).fetchone():raise ValueError('Member location omitted')
                     count+=1
             if count!=details['member_count'] or count!=source_db.execute('SELECT count(*) FROM family_members WHERE family_id=?',(fid,)).fetchone()[0]:raise ValueError('Family members omitted')
+            if 'coordinate_pages' in details:
+                for member in source_db.execute('SELECT DISTINCT object_id FROM family_members WHERE family_id=?',(fid,)):
+                    for row in db.execute('SELECT t,c,r FROM catalog_coords WHERE oid=(SELECT oid_label FROM catalog_objects WHERE id=?)',(member[0],)):
+                        db.execute('INSERT OR IGNORE INTO family_coords_expected VALUES(?,?,?)',row)
+                for locator in details['coordinate_pages']:
+                    words=read(locator)
+                    if len(words)%3:raise ValueError('Invalid family coordinate page')
+                    for i in range(0,len(words),3):db.execute('INSERT INTO family_coords_actual VALUES(?,?,?)',words[i:i+3])
+                for a,b in [('family_coords_expected','family_coords_actual'),('family_coords_actual','family_coords_expected')]:
+                    if db.execute(f'SELECT * FROM {a} EXCEPT SELECT * FROM {b} LIMIT 1').fetchone():raise ValueError('Family coordinate index changed')
             for locator in details['alignment_pages']:
                 for number in read(locator):
                     edge=value('values',number);row=source_db.execute('SELECT * FROM family_alignment_evidence WHERE id=?',(edge['id'],)).fetchone()

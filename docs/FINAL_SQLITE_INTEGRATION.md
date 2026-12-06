@@ -120,3 +120,9 @@ Artificial SQLite/overlay fixtures cover all six new evidence types, existing ge
 
 
 The current synthetic measurement is archived at `validation/final-sqlite-synthetic-report.json` and is explicitly not a real-data size forecast. The server reports are required before resource or full-build feasibility conclusions. Reproduce core/graph correctness with `python3 -m unittest discover -s tests -q`; `node tests/test_catalog_access.cjs ARTIFICIAL_MAP ARTIFICIAL_ZIP` exercises package access. Optional `node tests/test_catalog_browser.cjs ARTIFICIAL_MAP` uses development Playwright/Chromium and only local artificial data.
+
+## Bounded storage revision after the successful real subset
+
+The owner has now reported 70,706,624 checks with zero errors for the real final-catalog subset. Its measured output was 96,577,860 bytes, build RSS 422.67 MiB and peak allocated temporary use 1,419,202,560 bytes. The previous 21.25 GB full-workspace estimate used a blanket stage multiplier and is retired. The old graph export description above is superseded where staging is concerned: relationship pages now stream directly from read-only source indexes; raw metadata is never staged in dictionary SQLite; interval staging is released per track/chromosome; completed census/graph/search storage is reclaimed; family search shares one coordinate index. Scientific contracts remain unchanged.
+
+[Bounded storage audit and representation](BOUNDED_STORAGE.md) documents the exact changes, simultaneous allocation forecast, hard 6 GiB additional-space budget, 5 GiB reserve, and targeted benchmarks that reuse the existing scientific validation. Real revised compression and peak workspace remain to be measured on the server. These benchmarks never start or authorize a full build.

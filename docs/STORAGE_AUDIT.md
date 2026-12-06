@@ -1,5 +1,7 @@
 # Storage architecture audit
 
+For the later finalized SQLite catalog and its 21.25 GB workspace forecast, see [the bounded storage audit](BOUNDED_STORAGE.md). The 108 GB estimator discussed below predates that integration.
+
 The reported 18–37 GB map / 108 GB workspace estimates arose from the retired `plan_real.py` model, not actual output measurements. Small compressed inputs can legitimately expand, but fixed serialization padding is not an acceptable engineering forecast for this resource.
 
 ## Exact old cost model
