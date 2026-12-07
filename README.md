@@ -56,3 +56,5 @@ Profile tiles now use indexed containers capped at 1 MiB, retaining independent 
 For the finalized catalog storage revision, see the [bounded storage audit](docs/BOUNDED_STORAGE.md) and [targeted server benchmark commands](docs/REAL_BUILD_COMMANDS.md#bounded-storage-engineering-benchmarks). These reuse the validated subset, enforce the disk reserve and never start a full real build automatically.
 
 The current [full ATH/ALY workflow](docs/FULL_BUILD.md) reuses existing scientific and engineering evidence with a 15 GiB allocation cap, 2 GB distribution limit and hard 5 GiB free-space reserve. It provides explicit full-build, independent validation and deployment preparation commands; nothing starts automatically.
+
+For a historical RepeatMasker union failure, use the [source-only diagnostic and gated restart](docs/REPEATMASKER_DIAGNOSTIC.md). Raw annotation coverage and ambiguity-filtered atlas masks remain distinct; no expected number or scientific input is automatically changed.

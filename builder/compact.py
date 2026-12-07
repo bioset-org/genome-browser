@@ -31,6 +31,7 @@ HERE=Path(__file__).resolve().parent
 def module(name,file):
     spec=importlib.util.spec_from_file_location(name,HERE/file);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 base=module('compact_base','build.py');two=module('compact_twobit','twobit.py');profiles=module('compact_profiles','profile_containers.py');sqlite_source=module('compact_sqlite','sqlite_source.py');resources=module('compact_resources','resource_guard.py')
+coverage_rules=module('compact_coverage_rules','coverage_rules.py')
 authorization=module('compact_full_authorization','full_authorization.py')
 store=module('compact_dictionary_store','dictionary_store.py');workspace=module('compact_workspace','workspace_plan.py')
 ACTIVE_GUARD=None
@@ -142,7 +143,7 @@ def profile_rows(root,manifest,members,ch):
 
 
 def builder_fingerprint():
-    names=('compact.py','twobit.py','build.py','profile_containers.py','sqlite_source.py','catalog_encode.py','resource_guard.py','catalog_validation.py','dictionary_store.py','workspace_plan.py','full_authorization.py','../validation/validate_compact.py')
+    names=('compact.py','twobit.py','build.py','profile_containers.py','sqlite_source.py','catalog_encode.py','resource_guard.py','catalog_validation.py','dictionary_store.py','workspace_plan.py','full_authorization.py','coverage_rules.py','diagnose_coverage.py','../validation/validate_compact.py')
     return hashlib.sha256(b''.join((HERE/name).read_bytes() for name in names)).hexdigest()
 
 
@@ -150,6 +151,11 @@ def build(config,output,regions=None,full=False,measurement=None,authorization_p
     global ACTIVE_GUARD
     previous=ACTIVE_GUARD
     try:return _build(config,output,regions,full,measurement,authorization_path)
+    except coverage_rules.UnionMismatch as error:
+        target=Path(str(Path(output).resolve())+'.failure.json')
+        if target.exists():target=target.with_name(target.stem+'-'+str(time.time_ns())+'.json')
+        write(target,dict(published=False,full_build_started=full,error=error.details,config_sha256=authorization.sha(json.loads(Path(config).read_text())),builder_sha256=builder_fingerprint()))
+        raise
     finally:ACTIVE_GUARD=previous
 
 
@@ -169,6 +175,8 @@ def _build(config,output,regions=None,full=False,measurement=None,authorization_
     full_authorization=None
     if authorization_path and (not full or measurement or regions):raise ValueError('Authorization requires --allow-full with no subset regions or measurement override')
     if full and not cfg.get('synthetic'):
+        if coverage_rules.needs_diagnostic(cfg) and not cfg.get('coverage_assertion_audit'):raise ValueError('RepeatMasker historical binding requires a verified source-only coverage diagnostic before another full build')
+        if cfg.get('coverage_assertion_audit') and not authorization_path:raise ValueError('Audited RepeatMasker bindings require the verified --authorization restart path')
         if authorization_path:
             full_authorization=authorization.verify_receipt(authorization_path,config,builder_fingerprint_value,base.digest,output.parent)
         else:
@@ -346,7 +354,7 @@ def _build(config,output,regions=None,full=False,measurement=None,authorization_
                     a,b=int(raw['start']),int(raw['end'])
                     if src['coordinates']=='1-based-inclusive':a-=1
                     if not 0<=a<b<=lengths[ch]:raise ValueError(f'Invalid interval {path}:{ordinal}')
-                    view=next((v for v in views if all(str(raw.get(k))==str(value) for k,value in v.get('where',{}).items())),None)
+                    view=coverage_rules.view_for(views,raw)
                     if view is None:continue
                     if view.get('target_relationship'):
                         target=raw['target_chromosome'];target_sp=target.split('_',1)[0];target_species=next((s for s in cfg['species'] if s['id']==target_sp),None)
@@ -372,11 +380,9 @@ def _build(config,output,regions=None,full=False,measurement=None,authorization_
                     selected+=1;selected_raw+=byte_size
                     if fields is None:fields=sorted(evidence);descriptor['fields']=fields
                     if sorted(evidence)!=fields:raise ValueError('Changing TSV field schema')
-                    view=next((v for v in views if all(str(raw.get(k))==str(value) for k,value in v.get('where',{}).items())),None)
+                    view=coverage_rules.view_for(views,raw)
                     if view is None:raise ValueError('Source row matches no declared view')
-                    row=dict(raw)
-                    for k,v in view.get('columns',{}).items():row[k]=raw[v]
-                    row.update(view.get('fixed',{}))
+                    row=coverage_rules.mapped(raw,view)
                     cls=row.get('structural_class') or src['id'];sub=row.get('subclass');family=row.get('family')
                     family=None if not family or family=='UNRESOLVED' else view.get('family_namespace',view['id'])+':'+family
                     label=row.get('label') or None;strand=row.get('orientation','.')
@@ -387,7 +393,7 @@ def _build(config,output,regions=None,full=False,measurement=None,authorization_
                         if v not in (0,1):raise ValueError('Nonboolean coverage flag')
                         flag|=v<<j
                     if descriptor['state_fields'] and int(raw['state'])!=sum(int(raw[f])<<j for j,f in enumerate(descriptor['state_fields'])):raise ValueError('Evidence state/boolean mismatch')
-                    totals=view.get('total_memberships',[])+view.get('total_memberships_by_class',{}).get(cls,[])
+                    totals=coverage_rules.totals(view,cls)
                     total=sum(1<<j for j,v in enumerate(('reference_known','independent_structure','classified','raw_repeatmasker')) if v in totals)
                     confidence=row.get('confidence');confidence=float(confidence) if confidence not in (None,'','.') else float('nan')
                     core=struct.pack('<IIIIIIIIII d',a,b,ordinal,labels.intern(cls),labels.intern(sub),labels.intern(family),labels.intern(label),{'.':0,'+':1,'-':2,'?':3}[strand],flag,total,confidence)
@@ -479,16 +485,17 @@ def _build(config,output,regions=None,full=False,measurement=None,authorization_
                     for row in base.tsv_rows(f,authority['path']):
                         sp,ch=row['species'],row['chromosome']
                         if ch=='TOTAL':continue
-                        if inventory[sp,ch]['length']!=int(row[authority['length_column']]):raise ValueError('Authority reference length discrepancy')
+                        coverage_rules.assert_union(sp,'reference','chromosome_length',ch,int(row[authority['length_column']]),inventory[sp,ch]['length'],authority['id']+':'+authority['length_column'])
                         for column,selector in authority['columns'].items():
                             sid=hashlib.sha256((selector['kind']+':'+selector['label']).encode()).hexdigest()[:16]
                             actual=inventory[sp,ch]['statistics'].get(sid,{}).get('union_bp',0);expected=int(row[column])
                             manifest['authority_reconciliation']['checks'].append(dict(species=sp,chromosome=ch,source=authority['id'],column=column,actual=actual,expected=expected))
-                            if actual!=expected:raise ValueError(f'Authoritative union discrepancy {authority["id"]} {sp}:{ch} {column}: {actual} != {expected}')
+                            coverage_rules.assert_union(sp,selector['kind'],selector['label'],ch,expected,actual,authority['id']+':'+column)
             for assertion in cfg.get('historical_assertions',[]):
                 sid=hashlib.sha256((assertion['kind']+':'+assertion['label']).encode()).hexdigest()[:16]
                 actual=sum(c['statistics'].get(sid,{}).get('union_bp',0) for s in manifest['species'] if s['id']==assertion['species'] for c in s['chromosomes'] if c['id'] in s['analyzed_chromosomes'])
-                if actual!=assertion['union_bp']:raise ValueError('Historical union checkpoint discrepancy: '+assertion['label'])
+                by_chrom={c['id']:c['statistics'].get(sid,{}).get('union_bp',0) for s in manifest['species'] if s['id']==assertion['species'] for c in s['chromosomes'] if c['id'] in s['analyzed_chromosomes']}
+                coverage_rules.assert_union(assertion['species'],assertion['kind'],assertion['label'],'TOTAL',assertion['union_bp'],actual,'historical_assertions',by_chrom)
             manifest['authority_reconciliation']['status']='all configured per-chromosome union assertions passed'
         # Shared dictionaries are independently compressed; metadata loads only on click.
         manifest['dictionaries']['labels']=labels.emit(root);manifest['dictionaries']['values']=values.emit(root)

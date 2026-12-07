@@ -1,3 +1,5 @@
+> A full run failed its historical RM checkpoint. Follow [the source-only investigation and audited restart commands](REPEATMASKER_DIAGNOSTIC.md) before any retry; do not rerun a full build merely to obtain coverage deltas.
+
 > Current full-map workflow: [FULL_BUILD.md](FULL_BUILD.md) reuses the completed real subset and optimized benchmark under the 15 GiB / 2 GB policy, retaining the 5 GiB reserve. The older subset/engineering commands below remain available for diagnosis; do not rerun them solely because limits changed.
 
 # Server commands: audit and measure a subset only
