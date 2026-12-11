@@ -87,140 +87,168 @@
       ><button id="cancel" disabled>Cancel</button>
     </div>
     <div id="research" hidden>
-      <section class="context-panel">
-        <div class="scope-row">
-          <label>Dataset<select id="dataset-select"></select></label>
-          <details class="record-picker">
-            <summary id="scope-summary">Sequences</summary>
-            <div class="record-actions">
-              <button id="select-all">All</button
-              ><button id="select-none">None</button
-              ><input
-                id="record-filter"
-                placeholder="Find chromosome / contig"
-                aria-label="Find chromosome"
-              />
-            </div>
-            <div id="record-list"></div>
-          </details>
-          <label
-            >Range start<input
-              id="range-start"
-              type="number"
-              min="0"
-              value="0" /></label
-          ><label
-            >Range end<input
-              id="range-end"
-              type="number"
-              min="0"
-              placeholder="Each sequence end" /></label
-          ><label
-            >k<input id="k" type="number" min="1" max="12" value="4" /></label
-          ><label
-            >Strands<select id="strand">
-              <option value="0">Reference forward</option>
-              <option value="1">Reverse complement</option>
-              <option value="2">Canonical RC pairs</option>
-              <option value="3">Separate forward / RC</option>
-            </select></label
-          >
-        </div>
-        <div class="scope-row">
-          <label class="grow"
-            >Selected k-mers<input
-              id="selected-words"
-              value="AAAA, ACGT"
-              placeholder="Comma-separated; length k" /></label
-          ><label
-            >Normalization<select id="normalization">
-              <option value="frequency_selected">
-                Frequency / eligible selected starts
-              </option>
-              <option value="contribution_source">
-                Contribution / original starts
-              </option>
-              <option value="per_kb_selected">
-                Occurrences / 1,000 selected bp
-              </option>
-              <option value="observed_expected">Observed / iid expected</option>
-              <option value="count">Absolute count</option>
-            </select></label
-          ><label
-            >Task allowance<select id="memory">
-              <option value="64">64 MiB</option>
-              <option value="128">128 MiB</option>
-              <option value="256" selected>256 MiB</option>
-              <option value="384">384 MiB</option>
-              <option value="448">448 MiB</option>
-            </select></label
-          ><span id="context-state" class="badge">Shared research context</span>
-        </div>
-        <details id="filters">
+      <div class="research-bar">
+        <details id="research-context">
           <summary>
-            Structural filters <span id="filter-summary">ALL</span>
+            <strong>Research context</strong
+            ><span id="research-summary">Choose a dataset</span>
           </summary>
-          <div class="filter-grid">
-            <div>
-              <input
-                id="category-search"
-                placeholder="Find category or repeat family"
-                aria-label="Find structural category"
-              />
-              <div id="filter-categories"></div>
-              <div class="inline">
+          <section class="context-panel">
+            <div class="scope-row">
+              <label>Dataset<select id="dataset-select"></select></label>
+              <details class="record-picker">
+                <summary id="scope-summary">Sequences</summary>
+                <div class="record-actions">
+                  <button id="select-all">All</button
+                  ><button id="select-none">None</button
+                  ><input
+                    id="record-filter"
+                    placeholder="Find chromosome / contig"
+                    aria-label="Find chromosome"
+                  />
+                </div>
+                <div id="record-list"></div>
+              </details>
+              <fieldset class="coordinate-range">
+                <legend>Coordinate range · bp</legend>
                 <label
-                  >Combine includes<select id="include-logic">
-                    <option>AND</option>
-                    <option>OR</option>
-                  </select></label
-                ><button id="build-filter">Build expression</button>
-              </div>
-            </div>
-            <div>
+                  >Range start<input
+                    id="range-start"
+                    type="number"
+                    min="0"
+                    value="0" /></label
+                ><label
+                  >Range end<input
+                    id="range-end"
+                    type="number"
+                    min="0"
+                    placeholder="Each sequence end"
+                /></label>
+              </fieldset>
               <label
-                >Explicit grouped expression<textarea
-                  id="filter-expression"
-                  spellcheck="false"
-                >
-ALL</textarea
-                >
-              </label>
-              <p>
-                Use category IDs or quoted labels with AND, OR, NOT and
-                parentheses. Missing annotation is an error, never a zero.
-              </p>
-              <div class="inline">
-                <label
-                  >Membership<select id="mask-mode">
-                    <option value="interval">Normalized intervals</option>
-                    <option value="bits">Bitset + intervals</option>
-                  </select></label
-                ><button id="apply-filter">Apply expression</button
-                ><button id="measure-filter">
-                  Calculate selection metrics
-                </button>
-              </div>
-              <pre id="mask-summary">
-Sequence eligibility requires a scan; interval lengths alone are insufficient.</pre
+                >k<input
+                  id="k"
+                  type="number"
+                  min="1"
+                  max="12"
+                  value="4" /></label
+              ><label
+                >Strands<select id="strand">
+                  <option value="0">Reference forward</option>
+                  <option value="1">Reverse complement</option>
+                  <option value="2">Canonical RC pairs</option>
+                  <option value="3">Separate forward / RC</option>
+                </select></label
               >
             </div>
-          </div>
+            <div class="scope-row">
+              <label class="grow"
+                >Selected k-mers<input
+                  id="selected-words"
+                  value="AAAA, ACGT"
+                  placeholder="Comma-separated; length k" /></label
+              ><label
+                >Normalization<select id="normalization">
+                  <option value="frequency_selected">
+                    Frequency / eligible selected starts
+                  </option>
+                  <option value="contribution_source">
+                    Contribution / original starts
+                  </option>
+                  <option value="per_kb_selected">
+                    Occurrences / 1,000 selected bp
+                  </option>
+                  <option value="observed_expected">
+                    Observed / iid expected
+                  </option>
+                  <option value="count">Absolute count</option>
+                </select></label
+              ><span id="context-state" class="badge"
+                >Shared research context</span
+              >
+            </div>
+            <details id="advanced-settings">
+              <summary>Advanced settings</summary>
+              <div class="advanced-controls" id="resource-controls">
+                <label
+                  >Task allowance<select id="memory">
+                    <option value="64">64 MiB</option>
+                    <option value="128">128 MiB</option>
+                    <option value="256" selected>256 MiB</option>
+                    <option value="384">384 MiB</option>
+                    <option value="448">448 MiB</option>
+                  </select></label
+                >
+              </div>
+            </details>
+            <details id="filters">
+              <summary>
+                Structural filters <span id="filter-summary">ALL</span>
+              </summary>
+              <div class="filter-grid">
+                <div>
+                  <input
+                    id="category-search"
+                    placeholder="Find category or repeat family"
+                    aria-label="Find structural category"
+                  />
+                  <div id="filter-categories"></div>
+                  <div class="inline">
+                    <label
+                      >Combine includes<select id="include-logic">
+                        <option>AND</option>
+                        <option>OR</option>
+                      </select></label
+                    ><button id="build-filter">Build expression</button>
+                  </div>
+                </div>
+                <div>
+                  <label
+                    >Explicit grouped expression<textarea
+                      id="filter-expression"
+                      spellcheck="false"
+                    >
+ALL</textarea
+                    >
+                  </label>
+                  <p>
+                    Use category IDs or quoted labels with AND, OR, NOT and
+                    parentheses. Missing annotation is an error, never a zero.
+                  </p>
+                  <div class="inline">
+                    <label
+                      >Membership<select id="mask-mode">
+                        <option value="interval">Normalized intervals</option>
+                        <option value="bits">Bitset + intervals</option>
+                      </select></label
+                    ><button id="apply-filter">Apply expression</button
+                    ><button id="measure-filter">
+                      Calculate selection metrics
+                    </button>
+                  </div>
+                  <div id="mask-summary">
+                    Sequence eligibility requires a scan; interval lengths alone
+                    are insufficient.
+                  </div>
+                </div>
+              </div>
+            </details>
+          </section>
         </details>
-      </section>
-      <nav id="navigation" aria-label="Analytical sections">
-        <button data-page="overview" class="active">Overview</button
-        ><button data-page="statistics">K-mer Statistics</button
-        ><button data-page="distribution">K-mer Distribution</button
-        ><button data-page="search">Sequence Search</button
-        ><button data-page="elements">Element Statistics</button
-        ><button data-page="comparison">Comparison</button
-        ><button data-page="map">Genome Map</button>
-      </nav>
+        <nav id="navigation" aria-label="Analytical sections">
+          <button data-page="overview" class="active">Overview</button
+          ><button data-page="statistics">K-mer Statistics</button
+          ><button data-page="distribution">K-mer Distribution</button
+          ><button data-page="search">Sequence Search</button
+          ><button data-page="elements">Element Statistics</button
+          ><button data-page="comparison">Comparison</button
+          ><button data-page="map">Genome Map</button>
+        </nav>
+      </div>
       <main id="content"></main>
     </div>
     <footer>
-      Preview 0.2.0 · Core 0.1.0 · Zero-based half-open coordinates · No
+      Preview 0.2.1 · Core 0.1.0 · Zero-based half-open coordinates · No
       sequence uploads · GC is a supplementary composition statistic
     </footer>
     <div id="part-download" role="dialog" hidden></div>

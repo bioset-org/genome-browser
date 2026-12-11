@@ -61,6 +61,7 @@ def main():
             raise RuntimeError(page.locator('#context-state').inner_text())
         report['initial_load_ms'] = (time.perf_counter()-begin)*1000
         if args.annotation:
+            page.locator('details[data-disclosure="Optional gene and repeat annotation"] > summary').click()
             page.locator('#annotation-files').set_input_files([str(f.resolve()) for f in args.annotation])
             page.get_by_role('button', name='Import annotations', exact=True).click()
             page.wait_for_function("document.querySelector('#status').textContent.startsWith('Imported') || document.querySelector('#status').style.color !== ''", timeout=0)

@@ -824,6 +824,7 @@
         sort = "count",
         direction = "desc",
         word = "",
+        hideAbsent = false,
         minFrequency = null,
         maxFrequency = null,
         minOE = null,
@@ -913,6 +914,7 @@
           freq = Number(r.metricStats.selected_starts)
             ? c / Number(r.metricStats.selected_starts)
             : null;
+        if (hideAbsent && c === 0) continue;
         if (
           (minFrequency !== null &&
             (freq === null || freq < Number(minFrequency))) ||
@@ -966,6 +968,7 @@
           if (r.metadata.context.strand === 2 && code > E.rcCode(code, k))
             continue;
           const row = this.row(r, code, normalization);
+          if (hideAbsent && row.count === "0") continue;
           if (
             (minFrequency !== null &&
               (row.frequency_selected === null ||

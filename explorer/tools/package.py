@@ -5,6 +5,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import re
 import zipfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,13 +21,13 @@ subprocess.run([sys.executable, str(ROOT/'explorer/tools/build.py')], check=True
 paths = []
 for directory in ['browser', 'explorer/css', 'explorer/js', 'explorer/vendor', 'explorer/build', 'docs/measurements']:
     paths.extend(f for f in (ROOT/directory).rglob('*') if f.is_file())
-paths.extend(ROOT/n for n in ['LICENSE', 'explorer/index.html', 'explorer/README.md', 'docs/kmeromics-explorer-phase2.md', 'docs/explorer-preview.md', 'docs/explorer-apache-deployment.md'])
+paths.extend(ROOT/n for n in ['LICENSE', 'explorer/index.html', 'explorer/README.md', 'docs/kmeromics-explorer-phase2.md', 'docs/explorer-preview.md', 'docs/explorer-apache-deployment.md', 'docs/kmeromics-explorer-phase2e.md'])
 deploy = sorted((ROOT/'explorer/deploy').glob('*'))
 paths.extend(f for f in deploy if f.is_file() and f.suffix in {'.py','.conf'})
 def archive_name(f):
     return 'deployment/'+f.name if f.parent==ROOT/'explorer/deploy' else str(f.relative_to(ROOT))
 checks = {archive_name(f):hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(paths)}
-version = dict(application='Kmeromics Explorer',version='0.2.0-preview',source_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),core=json.loads((ROOT/'explorer/vendor/core-0.1.0/manifest.json').read_text()),source_dirty=bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip()),contains_scientific_data=False)
+version = dict(application='Kmeromics Explorer',version=re.search(r'E.VERSION\s*=\s*[\"\']([^\"\']+)',(ROOT/'explorer/js/common.js').read_text()).group(1),source_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),core=json.loads((ROOT/'explorer/vendor/core-0.1.0/manifest.json').read_text()),source_dirty=bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip()),contains_scientific_data=False)
 extras={
     'VERSION.json':json.dumps(version,indent=2)+'\n',
     'START-HERE.txt':'Extract this archive, then open explorer/index.html directly. No server is required. Select your existing Compact Schema 2 package ZIP/folder or FASTA. No genome data are included. See explorer/README.md and docs/kmeromics-explorer-phase2.md. The original Genome Browser remains at browser/index.html.\n',

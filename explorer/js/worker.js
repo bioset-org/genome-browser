@@ -22,6 +22,10 @@ async function handle(method, args, task) {
       return service.annotate(args.sourceId, args.files, args.options, task);
     case "run":
       return service.run(args.context, args.module, task);
+    case "spectrumView":
+      return service.spectrumView(args.id, args, task);
+    case "windowAt":
+      return service.windowAt(args.id, args.record, args.coordinate);
     case "page":
       return service.page(args.id, args.options, task);
     case "result":

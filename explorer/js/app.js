@@ -29,8 +29,20 @@
       comparison: null,
       plots: [],
       mapReady: false,
+      plotPages: new Map(),
       mapFrame: null,
       loadGeneration: 0,
+      rowsPerPage: 25,
+      details: new Map(),
+      columns: new Map(),
+      spectrumView: {
+        mode: "top",
+        metric: "frequency_selected",
+        limit: 30,
+        hideAbsent: false,
+      },
+      windowMode: "compact",
+      elementFilter: {},
     };
   window.KmeromicsExplorer = { state: S, client };
   const node = (tag, text, cls) => {
@@ -74,7 +86,9 @@
     $("progress").hidden = false;
     $("progress").value = value.total ? value.done / value.total : 0;
     status(
-      value.phase +
+      (value.phase.startsWith("Paging")
+        ? "Updating result view"
+        : value.phase) +
         (value.record ? " · " + value.record : "") +
         (value.total ? ` · ${fmt(value.done)} / ${fmt(value.total)}` : ""),
     );
@@ -99,6 +113,7 @@
     else status(error.message, true);
   }
   function changed(visual = false) {
+    contextSummary();
     if (!visual) {
       S.revision++;
       $("context-state").textContent = "Parameters changed · run to calculate";
@@ -138,7 +153,7 @@
     for (const x of items) el.append(x);
     return el;
   }
-  function table(parent, headers, rows) {
+  function legacyTable(parent, headers, rows) {
     const wrap = node("div", undefined, "table-wrap"),
       t = node("table"),
       thead = node("thead"),
@@ -167,7 +182,9 @@
     const cards = node("div", undefined, "cards");
     for (const [label, value] of items) {
       const card = node("div", undefined, "stat");
-      card.append(node("strong", fmt(value)), node("span", label));
+      const strong = node("strong", fmt(value));
+      strong.title = String(value ?? "NA");
+      card.append(strong, node("span", label));
       cards.append(card);
     }
     parent.append(cards);
@@ -196,12 +213,1122 @@
     l.append(i);
     return l;
   }
-  function actionsExport(id, kind, formats = ["tsv", "csv", "json"]) {
-    return controls(
-      formats.map((format) =>
-        btn(format.toUpperCase(), () => exportResult({ id, kind, format })),
+  function effectiveWord() {
+    const w = S.context.words.includes(S.elementWord)
+      ? S.elementWord
+      : S.context.words[0];
+    return S.context.strand === 2 && E.rc(w) < w ? E.rc(w) : w;
+  }
+  function lazyPage(target, args) {
+    return new Promise((resolve, reject) =>
+      queueMicrotask(() => {
+        const d = target.closest("details");
+        const start = () => {
+          if (!target.isConnected) return;
+          if (!d || d.open) {
+            d?.removeEventListener("toggle", start);
+            request("page", args).then(resolve, reject);
+          }
+        };
+        if (d) d.addEventListener("toggle", start);
+        start();
+      }),
+    );
+  }
+  function selectElements(r, a, b, metric, range = {}) {
+    S.elementFilter = {
+      ...S.elementFilter,
+      metric,
+      minimum: Math.min(a, b),
+      maximum: Math.max(a, b),
+      maximumExclusive: !!range.maximumExclusive,
+    };
+    render();
+    const details = $("content").querySelector(
+      'details[data-disclosure="Individual objects"]',
+    );
+    if (details) {
+      details.open = true;
+      details.scrollIntoView({ block: "nearest" });
+    }
+  }
+  function disclosure(title, parent = $("content"), open = false) {
+    const d = node("details", undefined, "disclosure"),
+      summary = node("summary", title),
+      body = node("div", undefined, "disclosure-body"),
+      key = S.page + "|" + title;
+    d.dataset.disclosure = title;
+    d.dataset.stateKey = key;
+    d.open = S.details.has(key) ? S.details.get(key) : open;
+    d.append(summary, body);
+    d.ontoggle = () => {
+      if (d.isConnected) S.details.set(key, d.open);
+    };
+    parent.append(d);
+    return body;
+  }
+  function fold(element, title) {
+    const parent = element.parentElement;
+    if (!parent) return;
+    const marker = node("span");
+    parent.insertBefore(marker, element);
+    const body = disclosure(title, parent);
+    marker.replaceWith(body.parentElement);
+    body.append(element);
+    return body;
+  }
+  function contextSummary() {
+    if (!S.context || !source()) return;
+    const c = S.context,
+      d = source(),
+      records =
+        c.records.length === d.records.length
+          ? "All chromosomes / sequences"
+          : c.records
+              .map((key) => d.records.find((r) => r.key === key)?.id || key)
+              .slice(0, 2)
+              .join(", ") +
+            (c.records.length > 2 ? ` +${c.records.length - 2}` : "");
+    $("research-summary").textContent =
+      `${d.name} · ${records || "No sequences"}\nk = ${c.k} · ${c.words.join(", ") || "No selected words"} · ${c.expression}`;
+  }
+  function mirrorSelects(root = document) {
+    for (const select of root.querySelectorAll("select")) {
+      let output = select.nextElementSibling;
+      if (!output?.classList.contains("selected-value")) {
+        output = node("span", undefined, "selected-value");
+        output.setAttribute("aria-hidden", "true");
+        select.after(output);
+        select.addEventListener("change", () => {
+          output.textContent = select.selectedOptions[0]?.textContent || "";
+        });
+      }
+      output.textContent = select.selectedOptions[0]?.textContent || "";
+      output.hidden = output.textContent.length < 24;
+    }
+  }
+  function pagerState(pager, offset, total, limit = S.rowsPerPage) {
+    const buttons = pager.querySelectorAll(":scope>button");
+    if (buttons[0]) buttons[0].disabled = offset <= 0;
+    if (buttons[1]) buttons[1].disabled = offset + limit >= total;
+  }
+  function table(parent, headers, rows) {
+    const host = node("div", undefined, "data-table"),
+      tools = node("div", undefined, "table-options");
+    parent.append(host);
+    host.append(tools);
+    const key = S.page + "|" + headers.join("|"),
+      hidden =
+        S.columns.get(key) ||
+        new Set(
+          headers.filter((h) =>
+            [
+              "Reverse complement",
+              "RC count",
+              "Contribution",
+              "/ 1,000 bp",
+              "iid probability",
+              "Selected metric",
+            ].includes(h),
+          ),
+        );
+    S.columns.set(key, hidden);
+    const columnBody = disclosure("Columns", tools);
+    headers.forEach((h) => {
+      const label = node("label"),
+        check = node("input");
+      check.type = "checkbox";
+      check.checked = !hidden.has(h);
+      check.onchange = () => {
+        check.checked ? hidden.delete(h) : hidden.add(h);
+        paint();
+      };
+      label.append(check, document.createTextNode(h));
+      columnBody.append(label);
+    });
+    let offset = 0;
+    const selectRows = select(
+      "Rows",
+      [
+        [25, "25"],
+        [50, "50"],
+        [100, "100"],
+        [200, "200"],
+      ],
+      S.rowsPerPage,
+      (v) => {
+        S.rowsPerPage = Number(v);
+        S.table.offset = 0;
+        S.windowOffset = 0;
+        S.windowPage = null;
+        S.elementOffset = 0;
+        render();
+      },
+    );
+    tools.append(selectRows);
+    const paging = node("div", undefined, "table-pages");
+    host.append(paging);
+    let wrapper;
+    function paint() {
+      wrapper?.remove();
+      const visible = rows.slice(offset, offset + S.rowsPerPage),
+        columns = headers
+          .map((h, i) => ({ h, i }))
+          .filter(({ h }) => !hidden.has(h));
+      wrapper = legacyTable(
+        host,
+        columns.map((c) => c.h),
+        visible.map((row) => columns.map((c) => row[c.i])),
+      );
+      for (const [index, tr] of [
+        ...wrapper.querySelectorAll("tbody tr"),
+      ].entries())
+        for (const [col, td] of [...tr.children].entries()) {
+          const raw = visible[index]?.[columns[col].i];
+          if (!(raw instanceof Node)) {
+            td.title = String(raw ?? "NA");
+            td.dataset.exact = String(raw ?? "NA");
+          }
+        }
+      paging.replaceChildren();
+      if (rows.length > S.rowsPerPage)
+        paging.append(
+          btn("Previous rows", () => {
+            offset = Math.max(0, offset - S.rowsPerPage);
+            paint();
+          }),
+          node(
+            "span",
+            `${offset + 1}–${Math.min(rows.length, offset + S.rowsPerPage)} / ${rows.length}`,
+          ),
+          btn("Next rows", () => {
+            offset = Math.min(
+              Math.floor(Math.max(0, rows.length - 1) / S.rowsPerPage) *
+                S.rowsPerPage,
+              offset + S.rowsPerPage,
+            );
+            paint();
+          }),
+        );
+      pagerState(paging, offset, rows.length);
+      paging.hidden = rows.length <= S.rowsPerPage;
+    }
+    paint();
+    return wrapper;
+  }
+  function checkbox(label, checked, onchange) {
+    const l = node("label", undefined, "check-control"),
+      i = node("input");
+    i.type = "checkbox";
+    i.checked = checked;
+    i.onchange = () => onchange(i.checked);
+    l.append(i, document.createTextNode(label));
+    return l;
+  }
+  function statistics() {
+    legacyStatistics();
+    const root = $("content"),
+      r = result("spectrum"),
+      notes = root.querySelector(".panel"),
+      bar = root.querySelector(".toolbar"),
+      target = [...root.querySelectorAll(":scope > .panel")][1];
+    root.querySelector(".page-head p").textContent =
+      "Explore word abundance, frequency and enrichment in the selected population.";
+    const technical = disclosure("Technical details", root);
+    technical.append(notes.firstElementChild);
+    root.querySelector(".page-head").after(notes);
+    if (!r) return;
+    const chart = node("section", undefined, "spectrum-display");
+    notes.after(chart);
+    const settings = node("div", undefined, "toolbar");
+    chart.append(settings);
+    const view = S.spectrumView;
+    if (view.mode === "full" && r.countsSize > 1024) view.mode = "top";
+    view.hideAbsent = !!S.table.hideAbsent;
+    settings.append(
+      select(
+        "Spectrum view",
+        [
+          ["top", "Most represented"],
+          ["full", "Full spectrum (≤1,024)"],
+          ["rank", "Ranked frequency"],
+          ["histogram", "Metric histogram"],
+          ["oe", "O/E distribution"],
+        ],
+        view.mode,
+        (v) => {
+          view.mode = v;
+          render();
+        },
+      ),
+      select(
+        "Chart metric",
+        [
+          ["count", "Count"],
+          ["frequency_selected", "Relative frequency"],
+          ["contribution_source", "Source contribution"],
+          ["per_kb_selected", "Per 1,000 bp"],
+          ["observed_expected", "O/E"],
+        ],
+        view.metric,
+        (v) => {
+          view.metric = v;
+          render();
+        },
+      ),
+      select(
+        "Displayed k-mers",
+        [
+          [20, "20"],
+          [30, "30"],
+          [50, "50"],
+          [100, "100"],
+          [500, "500"],
+          [1000, "1,000"],
+        ],
+        view.limit,
+        (v) => {
+          view.limit = Number(v);
+          render();
+        },
+      ),
+      checkbox("Hide absent k-mers", view.hideAbsent, (v) => {
+        S.table.hideAbsent = v;
+        render();
+      }),
+    );
+    const fixedMetric = settings.querySelectorAll("select")[1];
+    if (["rank", "oe"].includes(view.mode)) {
+      fixedMetric.value =
+        view.mode === "rank" ? "frequency_selected" : "observed_expected";
+      fixedMetric.disabled = true;
+    }
+    settings.querySelectorAll("select")[2].disabled = view.mode !== "top";
+    settings.querySelector('option[value="full"]').disabled =
+      r.countsSize > 1024;
+    const output = node("div");
+    chart.append(output);
+    const plotSettings = disclosure("Plot settings", chart);
+    plotSettings.append(settings);
+    const details = disclosure("Spectrum table", root);
+    if (bar) {
+      const advanced = disclosure("Table filters", details);
+      advanced.append(
+        bar,
+        input(
+          "Maximum O/E",
+          S.table.maxOE,
+          (v) => {
+            S.table.maxOE = v === "" ? null : Number(v);
+            S.table.offset = 0;
+            render();
+          },
+          "number",
+        ),
+      );
+    }
+    if (target) details.append(target);
+    request("spectrumView", {
+      id: r.id,
+      ...view,
+      metric:
+        view.mode === "rank"
+          ? "frequency_selected"
+          : view.mode === "oe"
+            ? "observed_expected"
+            : view.metric,
+    })
+      .then((data) => {
+        if (!chart.isConnected) return;
+        notes.replaceChildren();
+        statCards(notes, [
+          ["Selected bp", data.summary.selected_bp],
+          ["Eligible starts", data.summary.eligible_starts],
+          [
+            r.metadata.context.strand === 2
+              ? "Possible RC classes"
+              : "Possible k-mers",
+            data.summary.possible,
+          ],
+          ["Detected", data.summary.present],
+          ["Absent", data.summary.absent],
+        ]);
+        output.append(
+          node(
+            "p",
+            data.rule + (data.missing ? ` · NA: ${fmt(data.missing)}` : ""),
+            "note",
+          ),
+        );
+        S.plots.push(
+          E.mountPlot(
+            output,
+            {
+              title: {
+                top: "Most represented k-mers",
+                full: "Complete spectrum",
+                rank: "Ranked frequency",
+                histogram: "Metric distribution",
+                oe: "O/E distribution",
+              }[view.mode],
+              kind: data.kind,
+              categoryLabels: ["top", "full"].includes(view.mode)
+                ? data.points.map((p) => p.word)
+                : undefined,
+              unit:
+                {
+                  frequency_selected: "count / selected start",
+                  count: "occurrences",
+                  contribution_source: "count / original start",
+                  per_kb_selected: "occurrences / 1,000 bp",
+                  observed_expected: "O/E",
+                }[data.unit] || data.unit,
+              xLabel: ["histogram", "oe"].includes(view.mode)
+                ? view.mode === "oe"
+                  ? "Observed / expected"
+                  : view.metric
+                : view.mode === "rank"
+                  ? "Rank"
+                  : "Word order",
+              minimum: 0,
+              series: [
+                {
+                  label:
+                    view.mode === "rank"
+                      ? "Selected-start frequency"
+                      : {
+                          frequency_selected: "Relative frequency",
+                          count: "Count",
+                          contribution_source: "Source contribution",
+                          per_kb_selected: "Per 1,000 bp",
+                          observed_expected: "O/E",
+                        }[view.metric],
+                  points: data.points,
+                },
+              ],
+            },
+            {
+              metadata: {
+                ...viewMetadata(r),
+                display: { ...view, metric: data.metric, rule: data.rule },
+              },
+              onPoint: (x) => {
+                if (!["top", "full"].includes(view.mode)) return;
+                const point = data.points.find((p) => p.x <= x && x < p.end);
+                if (!point) return;
+                let info = output.querySelector(".point-inspector");
+                if (!info) {
+                  info = node("div", undefined, "point-inspector");
+                  output.append(info);
+                }
+                info.replaceChildren(
+                  node("strong", point.word),
+                  node(
+                    "span",
+                    `Count ${point.count}; ${data.unit}: ${fmt(point.y)}`,
+                  ),
+                  btn("Select k-mer", () => {
+                    S.context.words = [point.word];
+                    $("selected-words").value = point.word;
+                    contextSummary();
+                  }),
+                  btn("Explore distribution", () => {
+                    S.context.words = [point.word];
+                    $("selected-words").value = point.word;
+                    S.page = "distribution";
+                    render();
+                  }),
+                );
+              },
+            },
+          ),
+        );
+        status("Chart updated · original counters reused");
+      })
+      .catch(fail);
+    const definitions = disclosure(
+      "Scientific definitions and denominators",
+      technical,
+    );
+    definitions.append(
+      node(
+        "p",
+        "Frequency uses eligible selected starts; source contribution uses eligible starts before the structural mask. O/E uses the selected canonical composition under the iid model. NA is undefined. Separate-strand charts show the forward array; reverse counts remain available in the table and full export.",
+      ),
+      node("pre", JSON.stringify({ stats: r.pooled, masks: r.masks }, null, 2)),
+    );
+  }
+  function windowTable(r) {
+    const body = disclosure("Raw window table"),
+      controlsRow = node("div", undefined, "toolbar");
+    body.append(controlsRow);
+    controlsRow.append(
+      select(
+        "Window table layout",
+        [
+          ["compact", "Compact · one row per window"],
+          ["detailed", "Detailed · one row per word"],
+        ],
+        S.windowMode,
+        (v) => {
+          S.windowMode = v;
+          render();
+        },
       ),
     );
+    const rows =
+        S.windowPage?.id === r.id && S.windowPage.offset === S.windowOffset
+          ? S.windowPage.rows
+          : r.windows.slice(S.windowOffset, S.windowOffset + S.rowsPerPage),
+      multiple = r.metadata.ranges.length > 1,
+      words = rows[0]?.rows.map((v) => v.word) || [],
+      metric = S.context.normalization;
+    const pager = controls([
+      btn("Previous windows", () =>
+        loadWindows(r, Math.max(0, S.windowOffset - S.rowsPerPage)),
+      ),
+      node(
+        "span",
+        `${S.windowOffset + 1}–${Math.min(r.windowCount, S.windowOffset + S.rowsPerPage)} / ${r.windowCount} windows`,
+      ),
+      btn("Next windows", () => loadWindows(r, S.windowOffset + S.rowsPerPage)),
+    ]);
+    pagerState(pager, S.windowOffset, r.windowCount);
+    body.append(pager);
+    if (S.windowMode === "compact")
+      table(
+        body,
+        [...(multiple ? ["Record"] : []), "Window", ...words, "Map"],
+        rows.map((w) => [
+          ...(multiple ? [w.record] : []),
+          `${fmt(w.start)}–${fmt(w.end)}`,
+          ...w.rows.map((v) => (metric === "count" ? v.count : v[metric])),
+          btn("Map", () => goMap(w.record, w.start, w.end)),
+        ]),
+      );
+    else
+      table(
+        body,
+        [
+          "Record",
+          "Window",
+          "Word",
+          "Count",
+          "Selected starts",
+          "Source starts",
+          "Selected bp",
+          "Frequency",
+          "Contribution",
+          "Per 1,000 bp",
+          "iid probability",
+          "O/E",
+          "Map",
+        ],
+        rows.flatMap((w) =>
+          w.rows.map((v) => [
+            w.record,
+            `${w.start}–${w.end}`,
+            v.word,
+            v.count,
+            r.type === "search"
+              ? w.stats.selected_query_starts
+              : w.stats.selected_starts,
+            r.type === "search"
+              ? w.stats.source_query_starts
+              : w.stats.source_starts,
+            w.stats.selected,
+            v.frequency_selected,
+            v.contribution_source,
+            v.per_kb_selected,
+            v.iid_probability,
+            v.observed_expected,
+            btn("Map", () => goMap(w.record, w.start, w.end)),
+          ]),
+        ),
+      );
+    body.append(node("p", "Displayed metric: " + metricUnit(), "note"));
+    body.append(
+      node(
+        "p",
+        `Window ${r.metadata.context.window} bp, step ${r.metadata.context.step} bp · ${r.metadata.context.window === r.metadata.context.step ? "non-overlapping bins" : "overlapping/sliding windows"} · NA has no defined denominator. Full export always includes every window and word.`,
+        "note",
+      ),
+    );
+  }
+  async function inspectWindow(r, record, coordinate, parent) {
+    const data = await client.call("windowAt", {
+      id: r.id,
+      record,
+      coordinate,
+    });
+    if (!parent.isConnected) return;
+    let body = parent.querySelector(".point-inspector");
+    if (!body) {
+      body = node("section", undefined, "point-inspector");
+      parent.append(body);
+    }
+    body.replaceChildren(
+      node("strong", `${record} · ${Math.floor(coordinate)} bp`),
+    );
+    for (const w of data.rows) {
+      body.append(
+        node(
+          "p",
+          `[${w.start}, ${w.end}) · selected bp ${w.stats.selected}; source starts ${r.type === "search" ? w.stats.source_query_starts : w.stats.source_starts}; selected starts ${r.type === "search" ? w.stats.selected_query_starts : w.stats.selected_starts}`,
+        ),
+      );
+      for (const row of w.rows)
+        body.append(
+          node(
+            "span",
+            `${row.word}: count ${row.count}; frequency ${fmt(row.frequency_selected)}; O/E ${fmt(row.observed_expected)} `,
+          ),
+        );
+      body.append(
+        btn("Open interval in Genome Map", () => goMap(record, w.start, w.end)),
+      );
+    }
+    if (data.overlapping > data.rows.length)
+      body.append(
+        node(
+          "p",
+          `Showing ${data.rows.length} of ${data.overlapping} overlapping windows; all remain in export.`,
+        ),
+      );
+    const raw = disclosure("Window statistics", body);
+    raw.append(node("pre", JSON.stringify(data.rows, null, 2)));
+  }
+  function modernize() {
+    contextSummary();
+    mirrorSelects();
+    $("resource-controls").append($("mask-mode").parentElement);
+    const root = $("content");
+    root.dataset.page = S.page;
+    for (const p of [...root.querySelectorAll(":scope > .panel")]) {
+      const title = p.querySelector("h3")?.textContent;
+      if (
+        [
+          "Dataset identity",
+          "Sequence inventory",
+          "Optional gene and repeat annotation",
+          "Individual objects",
+          "Frequency and O/E differences (B − A)",
+        ].includes(title)
+      )
+        fold(p, title);
+    }
+    // Keep every export capability, but group secondary actions behind one menu.
+    const actions = root.querySelector(".page-head .actions");
+    if (actions) {
+      let menu = actions.querySelector(".export-menu");
+      const extra = [...actions.querySelectorAll(":scope>button")].filter((b) =>
+        b.textContent.startsWith("Export"),
+      );
+      if (extra.length && !menu) {
+        menu = node("details", undefined, "export-menu");
+        menu.append(
+          node("summary", "Export"),
+          node("div", undefined, "export-options"),
+        );
+        actions.append(menu);
+      }
+      for (const b of extra) menu.querySelector(".export-options").append(b);
+    }
+    if (S.page === "statistics") return;
+    if (S.page === "overview") {
+      const d = source(),
+        r = result("overview"),
+        chart = node("div", undefined, "plots-grid");
+      root.querySelector(".page-head").after(chart);
+      if (r) {
+        S.plots.push(
+          E.mountPlot(
+            chart,
+            {
+              title: "Selected population · nucleotide composition",
+              kind: "bars",
+              unit: "canonical bases",
+              xLabel: "Nucleotide",
+              categoryLabels: ["A", "C", "G", "T"],
+              series: [
+                {
+                  label: "A / C / G / T",
+                  points: r.pooled.bases.map((n, i) => ({
+                    x: i,
+                    end: i + 1,
+                    y: Number(n),
+                    label: "ACGT"[i],
+                  })),
+                },
+              ],
+            },
+            { metadata: viewMetadata(r) },
+          ),
+        );
+      } else
+        chart.append(
+          node(
+            "p",
+            "Dataset lengths are known. Compute selected composition to measure A, C, G, T and ambiguity for the active mask.",
+            "note",
+          ),
+        );
+      const reference = root.querySelector(":scope>.cards");
+      if (reference) root.querySelector(".page-head").after(reference);
+      const computed = [...root.querySelectorAll(":scope>.panel")].find(
+        (p) =>
+          p.querySelector("h3")?.textContent === "Computed selected population",
+      );
+      if (computed) {
+        const selected = node("section", undefined, "selected-summary");
+        selected.append(
+          node("h3", "Selected structural population"),
+          computed.querySelector(".cards"),
+        );
+        chart.before(selected);
+        fold(computed, "Composition and chromosome details");
+      }
+      const availability = node(
+        "p",
+        `Annotation layers · Genes: ${d.categories.some((c) => ["gene", "genes"].includes(c.label.toLowerCase())) ? "provided" : "not provided"} · Repeats/families: ${d.categories.some((c) => c.kind === "family" || c.label.toLowerCase().includes("repeat")) ? "provided" : "not provided"}`,
+        "note",
+      );
+      if (reference) reference.after(availability);
+      const chosen = d.records
+        .filter((rec) => S.context.records.includes(rec.key))
+        .slice(0, 40);
+      S.plots.push(
+        E.mountPlot(chart, {
+          title:
+            "Reference sequence lengths · " +
+            (d.records.length > 40 ? "selected sample" : "selected records"),
+          kind: "bars",
+          unit: "reference bp",
+          xLabel: "Sequence index",
+          series: [
+            {
+              label: "Reference length (not selected-mask length)",
+              points: chosen.map((rec, i) => ({
+                x: i,
+                end: i + 1,
+                y: rec.length,
+                label: rec.id,
+              })),
+            },
+          ],
+        }),
+      );
+    }
+    if (S.page === "distribution" || S.page === "search") {
+      const primary =
+        root.querySelector(".page-head .actions") ||
+        root.querySelector(".page-head>button");
+      const firstBar = root.querySelector(":scope>.toolbar");
+      if (primary && firstBar) firstBar.append(primary);
+      const bars = [...root.querySelectorAll(":scope > .toolbar")];
+      if (S.page === "distribution" && bars.length > 1)
+        fold(bars[1], "Plot settings");
+      if (S.page === "search") {
+        const windowBar = bars[1];
+        if (windowBar) {
+          const body = fold(windowBar, "Distribution settings");
+          root.append(body.parentElement);
+        }
+        const r = result("search");
+        if (r) {
+          const chart = node("div", undefined, "plots-grid");
+          root.querySelector(".cards")?.after(chart);
+          S.plots.push(
+            E.mountPlot(
+              chart,
+              {
+                title: "Matches by chromosome",
+                kind: "bars",
+                unit: "exact matches",
+                xLabel: "Sequence index",
+                series: [
+                  {
+                    label: "All matches",
+                    points: r.records.map((e, i) => ({
+                      x: i,
+                      end: i + 1,
+                      y: Number(e.match_count),
+                      label: e.record,
+                    })),
+                  },
+                ],
+              },
+              { metadata: viewMetadata(r) },
+            ),
+          );
+          S.plots.push(
+            E.mountPlot(
+              chart,
+              {
+                title: "Coordinate preview · orientation",
+                kind: "scatter",
+                coordinate: true,
+                unit: "orientation",
+                xLabel: "Reference coordinate",
+                minimum: -1.2,
+                maximum: 1.2,
+                series: r.records.map((record) => ({
+                  label: record.record + " · preview",
+                  points: r.matches
+                    .filter((m) => m.record === record.record)
+                    .map((m) => ({
+                      x: Number(m.start),
+                      y: m.orientation,
+                      label: `${m.record} [${m.start}, ${m.end})`,
+                      record: m.record,
+                      start: Number(m.start),
+                      end: Number(m.end),
+                    })),
+                })),
+              },
+              {
+                metadata: viewMetadata(r),
+                onPoint: (x) => {
+                  const m = r.matches.reduce(
+                    (best, m) =>
+                      !best ||
+                      Math.abs(Number(m.start) - x) <
+                        Math.abs(Number(best.start) - x)
+                        ? m
+                        : best,
+                    null,
+                  );
+                  if (m) goMap(m.record, Number(m.start), Number(m.end));
+                },
+              },
+            ),
+          );
+          const p = [...root.querySelectorAll(":scope>.panel")].find(
+            (p) =>
+              p.querySelector("h3")?.textContent === "Matches by chromosome",
+          );
+          if (p) fold(p, "Match coordinates and chromosome totals");
+        }
+      }
+    }
+    if (S.page === "elements") {
+      const bar = root.querySelector(":scope>.toolbar"),
+        run = root.querySelector(".page-head>button");
+      if (bar && run) bar.append(run);
+      const r = result("elements");
+      if (r) {
+        const p = root.querySelector(":scope>.panel");
+        if (p) {
+          const tables = [...p.querySelectorAll(":scope>.data-table")];
+          for (const t of tables)
+            fold(
+              t,
+              r.elementMode === "union"
+                ? "Union statistics table"
+                : "Element quantiles and denominators",
+            );
+        }
+        if (r.elementMode === "individual") {
+          const description = root.querySelector(".page-head p");
+          const technical = disclosure(
+            "Population definition and technical details",
+            root,
+          );
+          technical.append(description.textContent);
+          description.textContent =
+            "Compare the frequencies and enrichment of genomic elements.";
+          if (p) {
+            const interpretation = p.querySelector(":scope>p");
+            if (interpretation) technical.append(interpretation);
+            for (const detail of [
+              ...p.querySelectorAll(":scope>details.disclosure"),
+            ])
+              root.append(detail);
+          }
+          if (p)
+            statCards(p, [
+              ["Analysed elements", r.total],
+              [
+                "Mean frequency",
+                r.summaries.find((s) => s.word === effectiveWord())?.mean,
+              ],
+              [
+                "Median",
+                r.summaries.find((s) => s.word === effectiveWord())?.median,
+              ],
+              [
+                "q25 / q75",
+                `${fmt(r.summaries.find((s) => s.word === effectiveWord())?.q25)} / ${fmt(r.summaries.find((s) => s.word === effectiveWord())?.q75)}`,
+              ],
+            ]);
+          const plots = root.querySelector(".plots-grid");
+          if (plots) {
+            const controlsRow = node("div", undefined, "toolbar");
+            const selection = disclosure("Element selection", root);
+            selection.append(controlsRow);
+            controlsRow.append(
+              select(
+                "Element k-mer",
+                S.context.words.map((word) => [word, word]),
+                S.context.words.includes(S.elementWord)
+                  ? S.elementWord
+                  : S.context.words[0],
+                (value) => {
+                  S.elementWord = value;
+                  render();
+                },
+              ),
+              input("Find object ID", S.elementFilter.query || "", (v) => {
+                S.elementFilter.query = v;
+                S.elementOffset = 0;
+                loadElementPage(r, "frequency", "desc", 0);
+              }),
+              select(
+                "Element measure",
+                [
+                  ["frequency_selected", "Frequency"],
+                  ["observed_expected", "O/E"],
+                ],
+                S.elementFilter.metric || "frequency_selected",
+                (v) => {
+                  S.elementFilter.metric = v;
+                  loadElementPage(r, "frequency", "desc", 0);
+                },
+              ),
+              input(
+                "Minimum selected value",
+                S.elementFilter.minimum ?? "",
+                (v) => {
+                  S.elementFilter.minimum = v === "" ? null : Number(v);
+                  loadElementPage(r, "frequency", "desc", 0);
+                },
+                "number",
+              ),
+              input(
+                "Maximum selected value",
+                S.elementFilter.maximum ?? "",
+                (v) => {
+                  S.elementFilter.maximum = v === "" ? null : Number(v);
+                  S.elementFilter.maximumExclusive = false;
+                  loadElementPage(r, "frequency", "desc", 0);
+                },
+                "number",
+              ),
+              btn("Clear selection", () => {
+                S.elementFilter = {};
+                render();
+              }),
+            );
+            client
+              .call("elementPlots", {
+                id: r.id,
+                word: effectiveWord(),
+                metric: "observed_expected",
+              })
+              .then((data) => {
+                if (!plots.isConnected) return;
+                const oe = node("div", undefined, "oe-chart");
+                plots.append(oe);
+                if (data.summary)
+                  statCards(oe, [
+                    ["Mean O/E", data.summary.mean],
+                    ["Median O/E", data.summary.median],
+                    [
+                      "q25 / q75 O/E",
+                      `${fmt(data.summary.q25)} / ${fmt(data.summary.q75)}`,
+                    ],
+                  ]);
+                S.plots.push(
+                  E.mountPlot(
+                    oe,
+                    {
+                      title: "O/E across individual elements",
+                      kind: "bars",
+                      unit: "elements",
+                      xLabel: "Observed / expected",
+                      series: [
+                        {
+                          label: `${data.word} · NA ${data.missing}`,
+                          points: data.bins.map((b) => ({
+                            x: b.start,
+                            end: b.end,
+                            y: b.count,
+                          })),
+                        },
+                      ],
+                    },
+                    {
+                      metadata: viewMetadata(r),
+                      onRange: (a, b, range) =>
+                        selectElements(r, a, b, "observed_expected", range),
+                    },
+                  ),
+                );
+              })
+              .catch(fail);
+          }
+        } else if (r.selectedRows) {
+          const definition = disclosure(
+              "Population definition and technical details",
+              root,
+            ),
+            description = root.querySelector(".page-head p");
+          definition.append(description.textContent);
+          description.textContent =
+            "Measure word frequencies in the genomic interval union.";
+          if (p) {
+            const interpretation = p.querySelector(":scope>p");
+            if (interpretation) definition.append(interpretation);
+            for (const detail of [
+              ...p.querySelectorAll(":scope>details.disclosure"),
+            ])
+              root.append(detail);
+          }
+          const chart = node("div");
+          p?.after(chart);
+          S.plots.push(
+            E.mountPlot(
+              chart,
+              {
+                title: "Frequency in the genomic interval union",
+                kind: "bars",
+                unit: "frequency / eligible selected start",
+                xLabel: "Selected word",
+                categoryLabels: r.selectedRows.map((row) => row.word),
+                series: [
+                  {
+                    label: "Pooled population",
+                    points: r.selectedRows.map((v, i) => ({
+                      x: i,
+                      end: i + 1,
+                      y: v.frequency_selected,
+                      label: v.word,
+                    })),
+                  },
+                ],
+              },
+              { metadata: viewMetadata(r) },
+            ),
+          );
+        }
+      }
+    }
+    if (S.page === "comparison" && S.comparison) {
+      const r = S.comparison,
+        chart = root.querySelector(".plots-grid");
+      if (chart) {
+        for (const [metric, title] of [
+          ["frequency", "Frequency difference · B − A"],
+          ["oe", "O/E difference · B − A"],
+        ])
+          S.plots.push(
+            E.mountPlot(
+              chart,
+              {
+                title,
+                kind: "bars",
+                unit: metric === "oe" ? "Δ O/E" : "Δ selected-start frequency",
+                xLabel: "Code-spaced display sample",
+                series: [
+                  {
+                    label: "B − A · display sample",
+                    points: r.scatter.map((p, i) => {
+                      const values = metric === "oe" ? p.oes : p.values;
+                      return {
+                        x: i,
+                        end: i + 1,
+                        y:
+                          values?.[0] != null && values?.[1] != null
+                            ? values[1] - values[0]
+                            : null,
+                        label: p.word,
+                      };
+                    }),
+                  },
+                ],
+              },
+              { metadata: r.populations },
+            ),
+          );
+        const definition = [...root.querySelectorAll(":scope>.panel")].find(
+          (p) =>
+            p.querySelector("h3")?.textContent === "Independent populations",
+        );
+        if (definition) {
+          for (const small of definition.querySelectorAll("small")) {
+            small.textContent = small.textContent
+              .split(" · ")
+              .slice(0, -1)
+              .join(" · ");
+          }
+          const t = definition.querySelector(".data-table");
+          if (t) fold(t, "Correlation details");
+        }
+        if (definition) {
+          statCards(
+            definition,
+            r.correlations.map((v) => [
+              "Pearson r · " +
+                S.populations[v.a]?.label +
+                " / " +
+                S.populations[v.b]?.label,
+              v.value,
+            ]),
+          );
+          const warning = definition.querySelector(".warning");
+          const technical = disclosure(
+            "Scientific interpretation and provenance",
+            root,
+          );
+          if (warning) technical.append(warning);
+          technical.append(node("pre", JSON.stringify(r.populations, null, 2)));
+          definition.append(
+            node(
+              "p",
+              "Correlation is not evidence of evolutionary relatedness.",
+              "note",
+            ),
+          );
+          const corr = definition.querySelector("details.disclosure");
+          if (corr) root.append(corr);
+        }
+        const detail = root.querySelector(
+          'details[data-disclosure="Frequency and O/E differences (B − A)"]',
+        );
+        if (detail) chart.after(detail);
+      }
+    }
+    if (S.page === "map") {
+      const info = root.querySelector(":scope>.panel");
+      if (info) fold(info, "Map details");
+    }
+    // Put external table navigation above bounded scroll regions.
+    for (const pages of root.querySelectorAll(".table-pages"))
+      if (
+        pages.parentElement.classList.contains("panel") &&
+        pages.parentElement.querySelector(".data-table")
+      )
+        pages.parentElement.insertBefore(
+          pages,
+          pages.parentElement.querySelector(".data-table"),
+        );
+    mirrorSelects(root);
+  }
+
+  function actionsExport(id, kind, formats = ["tsv", "csv", "json"]) {
+    const menu = node("details", undefined, "export-menu"),
+      summary = node("summary", "Export"),
+      body = node("div", undefined, "export-options");
+    menu.append(summary, body);
+    body.append(node("small", "Full results · independent of display filters"));
+    for (const format of formats)
+      body.append(
+        btn(format.toUpperCase(), () => {
+          menu.open = false;
+          exportResult({ id, kind, format });
+        }),
+      );
+    return menu;
   }
   async function exportResult(args) {
     try {
@@ -323,6 +1450,7 @@
     $("filter-summary").textContent = c.expression;
     renderRecords();
     renderFilters();
+    contextSummary();
   }
   function renderRecords() {
     const q = $("record-filter").value.toLowerCase(),
@@ -442,21 +1570,60 @@
     }
   }
   function showMask(r) {
-    $("mask-summary").textContent = r.masks
-      .map(
-        (m) =>
-          `${m.record}: source ${fmt(m.source_length)} bp; selected ${fmt(m.selected_length)} bp (${fmt(m.coverage_percent)}%); ${fmt(m.continuous_intervals)} contiguous intervals; eligible k-mer starts ${fmt(m.eligible_starts)}; annotation available`,
+    const total = r.masks.reduce(
+        (a, m) => ({
+          source: a.source + m.source_length,
+          selected: a.selected + m.selected_length,
+          intervals: a.intervals + m.continuous_intervals,
+        }),
+        { source: 0, selected: 0, intervals: 0 },
+      ),
+      starts = r.masks.every(
+        (m) => m.eligible_starts !== null && m.eligible_starts !== undefined,
       )
-      .join("\n");
+        ? String(r.masks.reduce((n, m) => n + BigInt(m.eligible_starts), 0n))
+        : null;
+    const target = $("mask-summary");
+    target.replaceChildren();
+    statCards(target, [
+      ["Selected bp", total.selected],
+      [
+        "Coverage %",
+        total.source ? (100 * total.selected) / total.source : null,
+      ],
+      ["Intervals", total.intervals],
+      ["Eligible starts", starts],
+    ]);
+    const detail = disclosure("Per-record selection metrics", target);
+    detail.append(node("pre", JSON.stringify(r.masks, null, 2)));
   }
   function render() {
     if (!S.context) return;
+    for (const details of $("content").querySelectorAll(
+      "details[data-state-key]",
+    ))
+      S.details.set(details.dataset.stateKey, details.open);
     for (const p of S.plots) p.dispose?.();
     S.plots = [];
     $("content").replaceChildren();
     document
       .querySelectorAll("#navigation button")
       .forEach((b) => b.classList.toggle("active", b.dataset.page === S.page));
+    const nav = $("navigation"),
+      active = nav.querySelector(".active");
+    if (active) {
+      active.setAttribute("aria-current", "page");
+      if (active.offsetLeft < nav.scrollLeft)
+        nav.scrollLeft = active.offsetLeft;
+      else if (
+        active.offsetLeft + active.offsetWidth >
+        nav.scrollLeft + nav.clientWidth
+      )
+        nav.scrollLeft =
+          active.offsetLeft + active.offsetWidth - nav.clientWidth;
+    }
+    for (const button of nav.children)
+      if (button !== active) button.removeAttribute("aria-current");
     $("filter-summary").textContent = S.context.expression;
     const page = {
       overview: overview,
@@ -468,6 +1635,7 @@
       map: mapPage,
     }[S.page];
     page?.();
+    modernize();
   }
   function overview() {
     const d = source(),
@@ -672,7 +1840,7 @@
         d.annotationFiles.map((f) => [f.name, f.format, f.sha256]),
       );
   }
-  function statistics() {
+  function legacyStatistics() {
     const r = result("spectrum");
     head(
       "K-mer Statistics",
@@ -775,12 +1943,12 @@
     target.append(node("p", "Paging counters…"));
     const stamp = S.revision,
       key = r.id;
-    request("page", {
+    lazyPage(target, {
       id: r.id,
       options: {
         ...S.table,
         normalization: S.context.normalization,
-        limit: 50,
+        limit: S.rowsPerPage,
       },
     })
       .then((page) => {
@@ -818,6 +1986,7 @@
                 ? [...new Set([...S.context.words, row.word])]
                 : S.context.words.filter((w) => w !== row.word);
               $("selected-words").value = S.context.words.join(", ");
+              contextSummary();
             };
             return [
               check,
@@ -850,19 +2019,24 @@
         const pager = node("div", undefined, "table-pages");
         pager.append(
           btn("Previous", () => {
-            S.table.offset = Math.max(0, S.table.offset - 50);
+            S.table.offset = Math.max(0, S.table.offset - S.rowsPerPage);
             render();
           }),
           node(
             "span",
-            `${fmt(page.offset + 1)}–${fmt(Math.min(page.total, page.offset + 50))} / ${fmt(page.total)} · ranked pages bounded to 10,000; word order/export covers all`,
+            `${fmt(page.total ? page.offset + 1 : 0)}–${fmt(Math.min(page.total, page.offset + S.rowsPerPage))} / ${fmt(page.total)} · ranked pages bounded to 10,000; word order/export covers all`,
           ),
           btn("Next", () => {
-            S.table.offset += 50;
+            S.table.offset += S.rowsPerPage;
             render();
           }),
         );
-        target.append(pager);
+        pagerState(
+          pager,
+          S.table.offset,
+          Math.min(page.total, S.table.sort === "word" ? Infinity : 10000),
+        );
+        target.insertBefore(pager, target.querySelector(".data-table"));
       })
       .catch(fail);
   }
@@ -889,6 +2063,26 @@
         "number",
       ),
     );
+    const length = Math.max(
+        ...source()
+          .records.filter((r) => c.records.includes(r.key))
+          .map((r) => Math.max(0, (c.rangeEnd ?? r.length) - c.rangeStart)),
+        1,
+      ),
+      recommended =
+        [10, 100, 1000, 10000, 100000, 500000, 1000000].find(
+          (w) => w >= length / 200,
+        ) || 1000000;
+    bar.append(
+      btn("Use recommended windows", () => {
+        c.window = c.step = recommended;
+        changed();
+      }),
+      node(
+        "small",
+        `Suggested window/step: ${recommended.toLocaleString("en-US")} bp for the selected span`,
+      ),
+    );
     $("content").append(bar);
   }
   function distribution() {
@@ -910,6 +2104,7 @@
         [
           ["lines", "Chromosome curves"],
           ["compact", "Compact multiple chromosomes"],
+          ["separate", "Separate k-mer plots"],
           ["heatmap", "K-mer heatmap"],
         ],
         view.view,
@@ -971,24 +2166,37 @@
         id: r.id,
         normalization: norm,
         width: Math.min(1200, innerWidth),
+        recordOffset: S.plotPages.get(r.id) || 0,
+        recordLimit: innerWidth >= 1024 ? 12 : 4,
       });
       if (!target.isConnected) return;
-      const maxAll = Math.max(
-        0,
-        ...data.groups.flatMap((g) =>
-          g.rows.flatMap((w) =>
-            w.rows
-              .map((v) =>
-                g.envelope
-                  ? v.max
-                  : norm === "count"
-                    ? Number(v.count)
-                    : v[norm],
-              )
-              .filter((x) => x !== null),
+      const maxAll = data.maximum || 0;
+      if (data.recordTotal > data.recordLimit) {
+        const pager = controls([
+          btn("Previous chromosomes", () => {
+            S.plotPages.set(
+              r.id,
+              Math.max(0, data.recordOffset - data.recordLimit),
+            );
+            changed(true);
+          }),
+          node(
+            "span",
+            `${data.recordOffset + 1}–${Math.min(data.recordTotal, data.recordOffset + data.recordLimit)} / ${data.recordTotal} chromosomes · export includes all`,
           ),
-        ),
-      );
+          btn("Next chromosomes", () => {
+            S.plotPages.set(
+              r.id,
+              Math.min(
+                Math.max(0, data.recordTotal - data.recordLimit),
+                data.recordOffset + data.recordLimit,
+              ),
+            );
+            changed(true);
+          }),
+        ]);
+        target.append(pager);
+      }
       for (const group of data.groups) {
         const words = [
             ...new Set(group.rows.flatMap((w) => w.rows.map((v) => v.word))),
@@ -1005,11 +2213,16 @@
                   : norm === "count"
                     ? Number(v.count)
                     : v[norm],
+                label: `[${w.start}, ${w.end}) · ${word}`,
+                info: group.envelope
+                  ? "Min/max display envelope"
+                  : `count ${v.count}; selected starts ${w.stats.selected_starts}; source starts ${w.stats.source_starts}; selected bp ${w.stats.selected}`,
                 ...(group.envelope ? { low: v.min, high: v.max } : {}),
               };
             }),
           }));
         const model = {
+          coordinate: true,
           title:
             group.record +
             (S.context.module.distribution.scale === "independent"
@@ -1032,17 +2245,21 @@
               ? "heatmap"
               : undefined,
         };
-        S.plots.push(
-          E.mountPlot(target, model, {
-            metadata: viewMetadata(r),
-            onPoint: (coordinate) =>
-              goMap(
-                group.record,
-                Math.max(0, Math.floor(coordinate)),
-                Math.ceil(coordinate + Math.max(100, S.context.window)),
-              ),
-          }),
-        );
+        for (const plotModel of S.context.module.distribution.view ===
+        "separate"
+          ? series.map((item) => ({
+              ...model,
+              title: model.title + " · " + item.label,
+              series: [item],
+            }))
+          : [model])
+          S.plots.push(
+            E.mountPlot(target, plotModel, {
+              metadata: viewMetadata(r),
+              onPoint: (coordinate) =>
+                inspectWindow(r, group.record, coordinate, target),
+            }),
+          );
         if (group.envelope) target.append(node("p", group.rule, "note"));
         if (S.context.module.distribution.contextTrack) {
           const track = S.context.module.distribution.contextTrack,
@@ -1091,68 +2308,12 @@
       fail(e);
     }
   }
-  function windowTable(r) {
-    const p = panel("Raw window table");
-    const rows =
-      S.windowPage?.id === r.id && S.windowPage.offset === S.windowOffset
-        ? S.windowPage.rows
-        : r.windows.slice(S.windowOffset, S.windowOffset + 50);
-    table(
-      p,
-      [
-        "Record",
-        "Window",
-        "Word",
-        "Count",
-        "Selected / original starts",
-        "Selected bp",
-        "Value",
-        "Support",
-        "Map",
-      ],
-      rows.flatMap((w) =>
-        w.rows.map((v) => [
-          w.record,
-          `[${fmt(w.start)}, ${fmt(w.end)})`,
-          v.word,
-          v.count,
-          `${fmt(r.type === "search" ? w.stats.selected_query_starts : w.stats.selected_starts)} / ${fmt(r.type === "search" ? w.stats.source_query_starts : w.stats.source_starts)}`,
-          w.stats.selected,
-          S.context.normalization === "count"
-            ? v.count
-            : v[S.context.normalization],
-          w.low_support ? "Low (<100 starts)" : "Eligible",
-          btn("Map", () => goMap(w.record, w.start, w.end)),
-        ]),
-      ),
-    );
-    p.append(
-      node(
-        "p",
-        `${fmt(r.windowCount)} windows · width ${fmt(r.metadata.context.window)}, step ${fmt(r.metadata.context.step)} · ${r.metadata.context.step === r.metadata.context.window ? "non-overlapping bins" : "sliding windows"} · NA denotes no eligible starts`,
-        "note",
-      ),
-    );
-    const pages = node("div", undefined, "table-pages");
-    pages.append(
-      btn("Previous", () => loadWindows(r, Math.max(0, S.windowOffset - 50))),
-      node(
-        "span",
-        "Window rows " +
-          fmt(S.windowOffset + 1) +
-          "–" +
-          fmt(Math.min(r.windowCount, S.windowOffset + 50)),
-      ),
-      btn("Next", () => loadWindows(r, S.windowOffset + 50)),
-    );
-    p.append(pages);
-  }
   async function loadWindows(r, offset) {
     try {
       const page = await client.call("windows", {
         id: r.id,
         offset,
-        limit: 50,
+        limit: S.rowsPerPage,
       });
       S.windowOffset = offset;
       S.windowPage = { id: r.id, offset, rows: page.rows };
@@ -1334,7 +2495,7 @@
     client
       .call("elementPlots", {
         id: r.id,
-        word: c.words[0],
+        word: effectiveWord(),
         metric: "frequency_selected",
       })
       .then((data) => {
@@ -1359,7 +2520,11 @@
               ],
               domain: [data.bins[0]?.start || 0, data.bins.at(-1)?.end || 1],
             },
-            { metadata: viewMetadata(r) },
+            {
+              metadata: viewMetadata(r),
+              onRange: (a, b, range) =>
+                selectElements(r, a, b, "frequency_selected", range),
+            },
           ),
         );
         S.plots.push(
@@ -1412,15 +2577,24 @@
     try {
       const page = await client.call("elementPage", {
         id: r.id,
-        word: S.context.words[0],
+        ...S.elementFilter,
+        word: effectiveWord(),
         sort,
         direction,
         offset,
-        limit: 50,
+        limit: S.rowsPerPage,
       });
       if (!target?.isConnected) return;
       S.elementOffset = offset;
-      target.replaceChildren();
+      target.replaceChildren(
+        node(
+          "p",
+          `Display selection: ${page.total} of ${r.total} analysed elements. Full export includes all.`,
+          "note",
+        ),
+      );
+      if (!page.total)
+        target.append(node("p", "No objects match this display selection."));
       table(
         target,
         [
@@ -1455,19 +2629,24 @@
               r,
               sort,
               direction,
-              Math.max(0, offset - 50),
+              Math.max(0, offset - S.rowsPerPage),
               target,
             ),
           ),
           node(
             "span",
-            `${offset + 1}–${Math.min(page.total, offset + 50)} / ${page.total}`,
+            `${page.total ? offset + 1 : 0}–${Math.min(page.total, offset + S.rowsPerPage)} / ${page.total}`,
           ),
           btn("Next", () =>
-            loadElementPage(r, sort, direction, offset + 50, target),
+            loadElementPage(r, sort, direction, offset + S.rowsPerPage, target),
           ),
         ]),
       );
+      const pager = target.querySelector(":scope>.actions");
+      if (pager) {
+        pagerState(pager, offset, page.total);
+        target.insertBefore(pager, target.querySelector(".data-table"));
+      }
     } catch (e) {
       fail(e);
     }
@@ -1578,12 +2757,14 @@
     );
     q.append(
       controls([
-        btn("Previous", () => compareNow(Math.max(0, r.offset - 50))),
+        btn("Previous", () =>
+          compareNow(Math.max(0, r.offset - S.rowsPerPage)),
+        ),
         node(
           "span",
-          `${r.offset + 1}–${Math.min(r.total, r.offset + 50)} / ${r.total}`,
+          `${r.offset + 1}–${Math.min(r.total, r.offset + S.rowsPerPage)} / ${r.total}`,
         ),
-        btn("Next", () => compareNow(r.offset + 50)),
+        btn("Next", () => compareNow(r.offset + S.rowsPerPage)),
       ]),
     );
     const chart = node("div", undefined, "plots-grid");
@@ -1629,7 +2810,7 @@
       S.comparison = await request("comparison", {
         ids: S.populations.map((v) => v.id),
         offset: typeof offset === "number" ? offset : 0,
-        limit: 50,
+        limit: S.rowsPerPage,
       });
       render();
     } catch (e) {
@@ -1667,6 +2848,7 @@
     };
     S.page = "map";
     render();
+    $("content").scrollIntoView({ block: "start" });
   }
   async function initMap() {
     if (!S.mapFrame) return;
@@ -1932,6 +3114,7 @@
       (b.onclick = () => {
         S.page = b.dataset.page;
         render();
+        $("content").scrollIntoView({ block: "start" });
       }),
   );
 })();

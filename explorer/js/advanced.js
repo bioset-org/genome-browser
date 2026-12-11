@@ -214,7 +214,22 @@
     const r = this.result(id),
       metric = options.metric || "frequency_selected",
       word = options.word || r.elementSummaries?.[0]?.word;
-    let rows = [...r.rows];
+    let rows = [...r.rows].filter((e) => {
+      const v = e.rows.find((v) => v.word === word)?.[metric];
+      return (
+        (!options.query ||
+          e.id.toLowerCase().includes(options.query.toLowerCase()) ||
+          e.qualified_id
+            ?.toLowerCase()
+            .includes(options.query.toLowerCase())) &&
+        (options.minimum == null || (v != null && v >= options.minimum)) &&
+        (options.maximum == null ||
+          (v != null &&
+            (options.maximumExclusive
+              ? v < options.maximum
+              : v <= options.maximum)))
+      );
+    });
     const value = (e) =>
       options.sort === "length"
         ? e.analyzed_length
@@ -364,7 +379,20 @@
       width = Math.max(50, Math.min(2000, options.width || 800)),
       all = r.windows,
       groups = [];
-    for (const record of [...new Set(all.map((w) => w.record))]) {
+    const records = [...new Set(all.map((w) => w.record))],
+      recordOffset = Math.max(0, options.recordOffset || 0),
+      recordLimit = Math.max(1, Math.min(12, options.recordLimit || 12));
+    let maximum = 0;
+    for (const w of all)
+      for (const row of w.rows) {
+        const value =
+          normalization === "count" ? Number(row.count) : row[normalization];
+        if (Number.isFinite(value)) maximum = Math.max(maximum, value);
+      }
+    for (const record of records.slice(
+      recordOffset,
+      recordOffset + recordLimit,
+    )) {
       const rows = all.filter((w) => w.record === record);
       if (rows.length <= 3000) {
         groups.push({ record, rows, envelope: false });
@@ -408,7 +436,15 @@
         rule: "Display min/max envelope only; no smoothing. Raw windows remain in table/export.",
       });
     }
-    return { groups, normalization, metadata: r.metadata };
+    return {
+      groups,
+      normalization,
+      maximum,
+      recordTotal: records.length,
+      recordOffset,
+      recordLimit,
+      metadata: r.metadata,
+    };
   };
   E.Engine.prototype.map = async function (args, task) {
     const source = this.source(args.sourceId),
@@ -582,19 +618,21 @@ Explorer.Engine.prototype.elementPlots = function (id, options) {
         value: e.rows.find((v) => v.word === word)?.[metric],
       }))
       .filter((e) => e.value !== null && e.value !== undefined),
-    lo = valid.length ? Math.min(...valid.map((e) => e.value)) : 0,
-    hi = valid.length ? Math.max(...valid.map((e) => e.value)) : 0,
+    actualLo = valid.length ? Math.min(...valid.map((e) => e.value)) : 0,
+    actualHi = valid.length ? Math.max(...valid.map((e) => e.value)) : 0,
+    pad = Math.max(Math.abs(actualLo) * 0.02, 1e-12),
+    lo = actualLo === actualHi ? actualLo - pad / 2 : actualLo,
+    hi = actualLo === actualHi ? actualHi + pad / 2 : actualHi,
     bins = Array.from({ length: 30 }, (_, i) => ({
       start: lo + ((hi - lo) * i) / 30,
       end: lo + ((hi - lo) * (i + 1)) / 30,
       count: 0,
     }));
-  for (const e of valid)
-    bins[
-      hi === lo
-        ? 0
-        : Math.min(29, Math.floor(((e.value - lo) / (hi - lo)) * 30))
-    ].count++;
+  if (bins.length) {
+    bins[0].start = lo;
+    bins.at(-1).end = hi;
+  }
+  for (const e of valid) bins[Explorer.histogramBin(e.value, bins)].count++;
   const step = Math.max(1, Math.ceil(valid.length / 1000));
   return {
     word,
@@ -603,6 +641,28 @@ Explorer.Engine.prototype.elementPlots = function (id, options) {
     scatter: valid.filter((_, i) => i % step === 0),
     total: valid.length,
     missing: r.rows.length - valid.length,
+    summary: (() => {
+      const values = valid.map((e) => e.value).sort((a, b) => a - b),
+        quantile = (p) => {
+          if (!values.length) return null;
+          const x = (values.length - 1) * p,
+            i = Math.floor(x);
+          return (
+            values[i] * (1 - (x - i)) +
+            values[Math.min(values.length - 1, i + 1)] * (x - i)
+          );
+        };
+      return {
+        mean: values.length
+          ? values.reduce((a, b) => a + b, 0) / values.length
+          : null,
+        median: quantile(0.5),
+        q25: quantile(0.25),
+        q75: quantile(0.75),
+        defined: values.length,
+        missing: r.rows.length - values.length,
+      };
+    })(),
     sample_rule:
       "Code-independent element-order stride for display only; histogram and summaries use every eligible object",
   };

@@ -2,9 +2,20 @@
 "use strict";
 globalThis.Explorer = globalThis.Explorer || {};
 ((E) => {
-  E.VERSION = "0.2.0-preview";
+  E.VERSION = "0.2.1-preview";
   E.CORE = "0.1.0";
   E.CORE_REV = "b42e491c6ea5d5abb6420c0087ac6297c87610b4";
+  // Match half-open histogram edges using their actual floating-point values.
+  E.histogramBin = (value, bins) => {
+    let lo = 0,
+      hi = bins.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (bins[mid].start <= value) lo = mid + 1;
+      else hi = mid;
+    }
+    return Math.max(0, Math.min(bins.length - 1, lo - 1));
+  };
   E.assert = (v, m) => {
     if (!v) throw Error(m);
   };
