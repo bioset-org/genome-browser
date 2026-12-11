@@ -565,7 +565,10 @@
             output,
             {
               title: {
-                top: "Most represented k-mers",
+                top:
+                  data.metric === "observed_expected"
+                    ? "Highest O/E k-mers"
+                    : "Most represented k-mers",
                 full: "Complete spectrum",
                 rank: "Ranked frequency",
                 histogram: "Metric distribution",
@@ -602,7 +605,7 @@
                           contribution_source: "Source contribution",
                           per_kb_selected: "Per 1,000 bp",
                           observed_expected: "O/E",
-                        }[view.metric],
+                        }[data.metric],
                   points: data.points,
                 },
               ],

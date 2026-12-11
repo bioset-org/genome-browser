@@ -101,6 +101,7 @@ class ResponsiveLayout(unittest.TestCase):
    self.assertTrue(page.locator('#normalization + .selected-value').is_visible())
    page.screenshot(path=str(OUTPUT/'390'/'research-context-expanded.png'))
    page.locator('#research-context > summary').click()
+   page.get_by_label('Spectrum view',exact=True).select_option('oe');page.wait_for_function("document.querySelector('.spectrum-display h3')?.textContent==='O/E distribution'");self.assertEqual(page.locator('.spectrum-display .chart-legend button').first.inner_text(),'O/E');self.assertEqual(page.get_by_label('Chart metric',exact=True).input_value(),'observed_expected')
    # Interactive legend and fullscreen use the same exact data.
    legend=page.locator('.spectrum-display .chart-legend button').first;legend.click();self.assertEqual(legend.get_attribute('aria-pressed'),'false');legend.click()
    page.locator('.spectrum-display').get_by_role('button',name='Fullscreen',exact=True).click();self.assertTrue(page.locator('.spectrum-display .plot-card').evaluate('(el)=>el.classList.contains("expanded")'));page.keyboard.press('Escape')
