@@ -1,10 +1,235 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kmeromics Explorer</title><link rel="stylesheet" href="css/explorer.css"></head>
-<body><header><a class="brand" href="#overview"><span>K</span><div><strong>Kmeromics Explorer</strong><small>OLIGONUCLEOTIDE ORGANIZATION</small></div></a><div class="header-meta"><span id="engine-status">Core 0.1.0 · local computation</span><button id="source-toggle">Data sources</button></div></header>
-<section id="source-panel" class="source-panel"><h1>Start with a sequence, ask a genomic question</h1><p>DNA stays on your device. Prepared packages retain their reference coordinates, annotations and scientific evidence.</p><div class="source-grid"><article><h2>Genome package</h2><label>Static package URL<input id="package-url" placeholder="https://example.org/map/data/"></label><button id="load-http">Load HTTP package</button><label class="file-button">Open package ZIP<input id="package-zip" type="file" accept=".zip"></label><label class="file-button">Open extracted folder<input id="package-folder" type="file" webkitdirectory multiple></label></article><article><h2>Your genome</h2><label>FASTA or FASTA.gz<input id="fasta-file" type="file" accept=".fa,.fna,.fasta,.fa.gz,.fna.gz,.fasta.gz,.gz"></label><label>Dataset name<input id="local-name" placeholder="My genome"></label><label>Assembly identifier (optional)<input id="assembly" placeholder="User supplied"></label><button id="load-fasta">Open local FASTA</button><p>Annotations are optional and can be added after loading.</p></article><article><h2>Quick sequence</h2><label>DNA or small multi-record FASTA<textarea id="sequence-text" spellcheck="false" placeholder="ACGT… or >sequence-name"></textarea></label><button id="load-text">Analyze sequence</button><button id="load-example" class="secondary">Load synthetic example</button><p>Text input is limited to 2 MiB.</p></article></div></section>
-<div class="statusbar" role="status"><span id="status">Choose a data source to begin.</span><progress id="progress" value="0" max="1" hidden></progress><button id="cancel" disabled>Cancel</button></div>
-<div id="research" hidden><section class="context-panel"><div class="scope-row"><label>Dataset<select id="dataset-select"></select></label><details class="record-picker"><summary id="scope-summary">Sequences</summary><div class="record-actions"><button id="select-all">All</button><button id="select-none">None</button><input id="record-filter" placeholder="Find chromosome / contig" aria-label="Find chromosome"></div><div id="record-list"></div></details><label>Range start<input id="range-start" type="number" min="0" value="0"></label><label>Range end<input id="range-end" type="number" min="0" placeholder="Each sequence end"></label><label>k<input id="k" type="number" min="1" max="12" value="4"></label><label>Strands<select id="strand"><option value="0">Reference forward</option><option value="1">Reverse complement</option><option value="2">Canonical RC pairs</option><option value="3">Separate forward / RC</option></select></label></div><div class="scope-row"><label class="grow">Selected k-mers<input id="selected-words" value="AAAA, ACGT" placeholder="Comma-separated; length k"></label><label>Normalization<select id="normalization"><option value="frequency_selected">Frequency / eligible selected starts</option><option value="contribution_source">Contribution / original starts</option><option value="per_kb_selected">Occurrences / 1,000 selected bp</option><option value="observed_expected">Observed / iid expected</option><option value="count">Absolute count</option></select></label><label>Task allowance<select id="memory"><option value="64">64 MiB</option><option value="128">128 MiB</option><option value="256" selected>256 MiB</option><option value="384">384 MiB</option><option value="448">448 MiB</option></select></label><span id="context-state" class="badge">Shared research context</span></div>
-<details id="filters"><summary>Structural filters <span id="filter-summary">ALL</span></summary><div class="filter-grid"><div><input id="category-search" placeholder="Find category or repeat family" aria-label="Find structural category"><div id="filter-categories"></div><div class="inline"><label>Combine includes<select id="include-logic"><option>AND</option><option>OR</option></select></label><button id="build-filter">Build expression</button></div></div><div><label>Explicit grouped expression<textarea id="filter-expression" spellcheck="false">ALL</textarea></label><p>Use category IDs or quoted labels with AND, OR, NOT and parentheses. Missing annotation is an error, never a zero.</p><div class="inline"><label>Membership<select id="mask-mode"><option value="interval">Normalized intervals</option><option value="bits">Bitset + intervals</option></select></label><button id="apply-filter">Apply expression</button><button id="measure-filter">Calculate selection metrics</button></div><pre id="mask-summary">Sequence eligibility requires a scan; interval lengths alone are insufficient.</pre></div></div></details></section>
-<nav id="navigation" aria-label="Analytical sections"><button data-page="overview" class="active">Overview</button><button data-page="statistics">K-mer Statistics</button><button data-page="distribution">K-mer Distribution</button><button data-page="search">Sequence Search</button><button data-page="elements">Element Statistics</button><button data-page="comparison">Comparison</button><button data-page="map">Genome Map</button></nav>
-<main id="content"></main></div><footer>Preview 0.2.0 · Core 0.1.0 · Zero-based half-open coordinates · No sequence uploads · GC is a supplementary composition statistic</footer><div id="part-download" role="dialog" hidden></div>
-<script src="../browser/js/profiles.js"></script><script src="../browser/js/interaction.js"></script><script src="js/common.js"></script><script src="js/client.js"></script><script src="js/plots.js"></script><script src="build/worker-bundle.js"></script><script src="js/app.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Kmeromics Explorer</title>
+    <link rel="stylesheet" href="css/explorer.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#overview"
+        ><span>K</span>
+        <div>
+          <strong>Kmeromics Explorer</strong
+          ><small>OLIGONUCLEOTIDE ORGANIZATION</small>
+        </div></a
+      >
+      <div class="header-meta">
+        <span id="engine-status">Core 0.1.0 · local computation</span
+        ><button id="source-toggle">Data sources</button>
+      </div>
+    </header>
+    <section id="source-panel" class="source-panel">
+      <h1>Start with a sequence, ask a genomic question</h1>
+      <p>
+        DNA stays on your device. Prepared packages retain their reference
+        coordinates, annotations and scientific evidence.
+      </p>
+      <div class="source-grid">
+        <article>
+          <h2>Genome package</h2>
+          <label
+            >Static package URL<input
+              id="package-url"
+              placeholder="https://example.org/map/data/" /></label
+          ><button id="load-http">Load HTTP package</button
+          ><label class="file-button"
+            >Open package ZIP<input
+              id="package-zip"
+              type="file"
+              accept=".zip" /></label
+          ><label class="file-button"
+            >Open extracted folder<input
+              id="package-folder"
+              type="file"
+              webkitdirectory
+              multiple
+          /></label>
+        </article>
+        <article>
+          <h2>Your genome</h2>
+          <label
+            >FASTA or FASTA.gz<input
+              id="fasta-file"
+              type="file"
+              accept=".fa,.fna,.fasta,.fa.gz,.fna.gz,.fasta.gz,.gz" /></label
+          ><label
+            >Dataset name<input
+              id="local-name"
+              placeholder="My genome" /></label
+          ><label
+            >Assembly identifier (optional)<input
+              id="assembly"
+              placeholder="User supplied" /></label
+          ><button id="load-fasta">Open local FASTA</button>
+          <p>Annotations are optional and can be added after loading.</p>
+        </article>
+        <article>
+          <h2>Quick sequence</h2>
+          <label
+            >DNA or small multi-record FASTA<textarea
+              id="sequence-text"
+              spellcheck="false"
+              placeholder="ACGT… or >sequence-name"
+            ></textarea></label
+          ><button id="load-text">Analyze sequence</button
+          ><button id="load-example" class="secondary">
+            Load synthetic example
+          </button>
+          <p>Text input is limited to 2 MiB.</p>
+        </article>
+      </div>
+    </section>
+    <div class="statusbar" role="status">
+      <span id="status">Choose a data source to begin.</span
+      ><progress id="progress" value="0" max="1" hidden></progress
+      ><button id="cancel" disabled>Cancel</button>
+    </div>
+    <div id="research" hidden>
+      <section class="context-panel">
+        <div class="scope-row">
+          <label>Dataset<select id="dataset-select"></select></label>
+          <details class="record-picker">
+            <summary id="scope-summary">Sequences</summary>
+            <div class="record-actions">
+              <button id="select-all">All</button
+              ><button id="select-none">None</button
+              ><input
+                id="record-filter"
+                placeholder="Find chromosome / contig"
+                aria-label="Find chromosome"
+              />
+            </div>
+            <div id="record-list"></div>
+          </details>
+          <label
+            >Range start<input
+              id="range-start"
+              type="number"
+              min="0"
+              value="0" /></label
+          ><label
+            >Range end<input
+              id="range-end"
+              type="number"
+              min="0"
+              placeholder="Each sequence end" /></label
+          ><label
+            >k<input id="k" type="number" min="1" max="12" value="4" /></label
+          ><label
+            >Strands<select id="strand">
+              <option value="0">Reference forward</option>
+              <option value="1">Reverse complement</option>
+              <option value="2">Canonical RC pairs</option>
+              <option value="3">Separate forward / RC</option>
+            </select></label
+          >
+        </div>
+        <div class="scope-row">
+          <label class="grow"
+            >Selected k-mers<input
+              id="selected-words"
+              value="AAAA, ACGT"
+              placeholder="Comma-separated; length k" /></label
+          ><label
+            >Normalization<select id="normalization">
+              <option value="frequency_selected">
+                Frequency / eligible selected starts
+              </option>
+              <option value="contribution_source">
+                Contribution / original starts
+              </option>
+              <option value="per_kb_selected">
+                Occurrences / 1,000 selected bp
+              </option>
+              <option value="observed_expected">Observed / iid expected</option>
+              <option value="count">Absolute count</option>
+            </select></label
+          ><label
+            >Task allowance<select id="memory">
+              <option value="64">64 MiB</option>
+              <option value="128">128 MiB</option>
+              <option value="256" selected>256 MiB</option>
+              <option value="384">384 MiB</option>
+              <option value="448">448 MiB</option>
+            </select></label
+          ><span id="context-state" class="badge">Shared research context</span>
+        </div>
+        <details id="filters">
+          <summary>
+            Structural filters <span id="filter-summary">ALL</span>
+          </summary>
+          <div class="filter-grid">
+            <div>
+              <input
+                id="category-search"
+                placeholder="Find category or repeat family"
+                aria-label="Find structural category"
+              />
+              <div id="filter-categories"></div>
+              <div class="inline">
+                <label
+                  >Combine includes<select id="include-logic">
+                    <option>AND</option>
+                    <option>OR</option>
+                  </select></label
+                ><button id="build-filter">Build expression</button>
+              </div>
+            </div>
+            <div>
+              <label
+                >Explicit grouped expression<textarea
+                  id="filter-expression"
+                  spellcheck="false"
+                >
+ALL</textarea
+                >
+              </label>
+              <p>
+                Use category IDs or quoted labels with AND, OR, NOT and
+                parentheses. Missing annotation is an error, never a zero.
+              </p>
+              <div class="inline">
+                <label
+                  >Membership<select id="mask-mode">
+                    <option value="interval">Normalized intervals</option>
+                    <option value="bits">Bitset + intervals</option>
+                  </select></label
+                ><button id="apply-filter">Apply expression</button
+                ><button id="measure-filter">
+                  Calculate selection metrics
+                </button>
+              </div>
+              <pre id="mask-summary">
+Sequence eligibility requires a scan; interval lengths alone are insufficient.</pre
+              >
+            </div>
+          </div>
+        </details>
+      </section>
+      <nav id="navigation" aria-label="Analytical sections">
+        <button data-page="overview" class="active">Overview</button
+        ><button data-page="statistics">K-mer Statistics</button
+        ><button data-page="distribution">K-mer Distribution</button
+        ><button data-page="search">Sequence Search</button
+        ><button data-page="elements">Element Statistics</button
+        ><button data-page="comparison">Comparison</button
+        ><button data-page="map">Genome Map</button>
+      </nav>
+      <main id="content"></main>
+    </div>
+    <footer>
+      Preview 0.2.0 · Core 0.1.0 · Zero-based half-open coordinates · No
+      sequence uploads · GC is a supplementary composition statistic
+    </footer>
+    <div id="part-download" role="dialog" hidden></div>
+    <script src="../browser/js/profiles.js"></script>
+    <script src="../browser/js/interaction.js"></script>
+    <script src="js/common.js"></script>
+    <script src="js/client.js"></script>
+    <script src="js/plots.js"></script>
+    <script src="build/worker-bundle.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

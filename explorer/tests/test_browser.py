@@ -34,4 +34,36 @@ class ExplorerBrowser(unittest.TestCase):
    page.get_by_role('button',name='K-mer Distribution',exact=True).click();page.get_by_label('Window size (bp)',exact=True).fill('4');page.get_by_label('Window size (bp)',exact=True).dispatch_event('change');page.get_by_label('Step (bp)',exact=True).fill('4');page.get_by_label('Step (bp)',exact=True).dispatch_event('change');page.get_by_role('button',name='Calculate distribution',exact=True).click();page.wait_for_function("[...window.KmeromicsExplorer.state.results.values()].some(r=>r.type==='distribution')");page.wait_for_selector('canvas.analytic-plot')
    svg=page.evaluate("Explorer.svgPlot({title:'x',series:[{label:'AAA',points:[{x:0,end:4,y:1}]}],unit:'frequency'})");self.assertIn('<path',svg);self.assertNotIn('<image',svg)
    page.get_by_role('button',name='Genome Map',exact=True).click();page.wait_for_selector('iframe.map-frame');frame=page.frame_locator('iframe.map-frame');frame.locator('#panels canvas.plot').wait_for();page.wait_for_function("window.KmeromicsExplorer.state.mapReady");frame.locator('#panels .status-line').get_by_text('visible records',exact=False).wait_for();self.assertIn('Dynamic k-mers',frame.locator('#tracks').inner_text());self.assertEqual(errors,[]);browser.close()
+ def test_compact_http_ranges_fallback_and_offline_packages(self):
+  fixture=Path('/tmp/explorer-fixture')
+  if not (fixture/'map.zip').exists():self.skipTest('Generate /tmp/explorer-fixture with make_fixture.py first')
+  requests=[]
+  class Handler(http.server.SimpleHTTPRequestHandler):
+   ranges=True
+   def log_message(self,*args):pass
+   def do_GET(self):
+    if not self.path.startswith('/fixture/'):return super().do_GET()
+    target=fixture/'map'/self.path[len('/fixture/'):]
+    if not target.is_file():self.send_error(404);return
+    data=target.read_bytes();header=self.headers.get('Range');requests.append((self.ranges,header))
+    if self.ranges and header:
+     start,end=map(int,header.removeprefix('bytes=').split('-'));end=min(end,len(data)-1);self.send_response(206);self.send_header('Content-Range',f'bytes {start}-{end}/{len(data)}');data=data[start:end+1]
+    else:self.send_response(200)
+    self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
+  server=http.server.ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(ROOT)));threading.Thread(target=server.serve_forever,daemon=True).start()
+  try:
+   with sync_playwright() as pw:
+    browser=pw.chromium.launch(headless=True,executable_path=pw.chromium.executable_path,args=['--no-sandbox']);page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    for mode in ['http-range','http-fallback','zip','folder']:
+     page.goto(f'http://127.0.0.1:{server.server_port}/explorer/index.html' if mode.startswith('http') else (ROOT/'explorer/index.html').as_uri())
+     if mode.startswith('http'):
+      Handler.ranges=mode=='http-range';page.locator('#package-url').fill(f'http://127.0.0.1:{server.server_port}/fixture/');page.locator('#load-http').click()
+     elif mode=='zip':page.locator('#package-zip').set_input_files(str(fixture/'map.zip'))
+     else:page.locator('#package-folder').set_input_files(str(fixture/'map'))
+     page.wait_for_function('window.KmeromicsExplorer?.state.context != null')
+     r=page.evaluate("""async()=>{const {state,client}=KmeromicsExplorer,c=structuredClone(state.context);c.rangeStart=0;c.rangeEnd=1000;c.k=3;const r=await client.call('run',{context:c,module:'spectrum'});return {stats:r.pooled,rows:(await client.call('page',{id:r.id,options:{sort:'word',limit:64}})).rows}}""")
+     if mode=='http-range':expected=r
+     else:self.assertEqual(r,expected)
+    self.assertTrue(any(r and h for r,h in requests));self.assertTrue(any(not r and h for r,h in requests));self.assertEqual(errors,[]);browser.close()
+  finally:server.shutdown();server.server_close()
 if __name__=='__main__':unittest.main()

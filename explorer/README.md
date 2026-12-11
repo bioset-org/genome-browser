@@ -1,32 +1,123 @@
 # Kmeromics Explorer
 
-Independent analytical application on the `explorer-phase2` branch. The existing
-`browser/`, builders, scientific packages and main branch remain unchanged.
+Working preliminary analytical application (`0.2.0-preview`) on the
+`explorer-phase2` branch. The existing Genome Browser, builders, scientific
+packages and main branch remain unchanged. See the complete
+[implementation and scientific limitations report](../docs/kmeromics-explorer-phase2.md).
 
-Kmeromics Core release artifacts are pinned to `bioset-org/kmeromics` commit
-`b42e491c6ea5d5abb6420c0087ac6297c87610b4`. `vendor/core-0.1.0` contains the
-compiled scalar/SIMD factories, upstream ABI adapter, license and checksums;
-there are no copied C algorithm sources. Reimport with
-`python explorer/tools/import_core.py /path/to/exact/core-checkout` after building
-that pinned revision as documented upstream.
+## Open the application
 
-Build local Worker assets and the unchanged browser's auxiliary map shell:
+From a source checkout, generate local assets once:
 
 ```sh
 python explorer/tools/build.py
 ```
 
-The resulting application is static HTML/CSS/JS/WASM. Python is a build/test
-tool, never a required application server. No CDN or runtime package install is
-used. Local user files remain on the device.
+Then open **`explorer/index.html` directly**. A server, Python runtime, Node,
+database, external CDN and network connection are unnecessary for offline use.
+Choose an existing Compact Schema 2 STORE ZIP/extracted folder, local FASTA or
+FASTA.gz, or paste DNA/multi-record FASTA. Optional GTF/GFF3/BED/RepeatMasker
+annotations are imported from Overview after loading FASTA. Local files stay on
+the device. Assembly and optional dataset name can be supplied before FASTA load.
 
-Small foundation tests:
+A distributed ZIP already contains generated assets: extract it and open
+`explorer/index.html`. Keep `browser/` and `explorer/` together; the auxiliary map
+reuses the original browser assets. Research genome data are selected separately
+and are not included in the application-only archive.
+
+For static HTTP hosting, copy the complete `browser/` and `explorer/` directories
+to a separate staging location, then visit `/explorer/index.html`. For local HTTP
+checks only, `python -m http.server 8000` from the repository root is sufficient.
+Remote packages need same-origin/CORS access. Original Range, twoBit part fallback,
+indexed containers, scientific IDs and offline loading are retained. This branch
+does not deploy or replace the published site.
+
+## Analysis
+
+Select records/range, k, strand, words, memory allowance and Structural Filters.
+`ALL` means the original selected range, including ambiguity in its length but
+excluding ambiguity from valid word starts. Use Include/Exclude controls or type
+an explicitly grouped expression, e.g. `gene AND NOT repeatmasker`. Category IDs
+are dataset-defined; absence of annotation is an error, not zero coverage.
+
+Navigate among Overview, Statistics, Distribution, Search, Elements, Comparison
+and Genome Map. Raw counts survive display-only changes. Save complete spectra
+as named comparison populations before changing datasets/masks. Graph legends
+and units sit above the plots. Raw windows and denominators are exportable.
+
+k12 needs at least one 128 MiB counter array; pooled scans and separate strands
+may need more. Set a suitable memory allowance or reduce k/scope/use selected
+words. Explicit limits and scientific definitions are in the report. Current
+separate-array mode is full-spectrum only. Gzip random access is a bounded rescan;
+uncompressed FASTA/twoBit is preferable for repeated per-element analyses.
+
+Export TSV/CSV/JSON, search BED, selected-fragment FASTA, PNG and vector SVG.
+Keep metadata sidecars. If direct streaming save is unavailable, large exports
+pause every approximately 8 MiB for a bounded part download; concatenate parts
+in order. Cancelled parts are not complete results.
+
+## Test
+
+Developer requirements: Python 3.10+, Node 22+ and optional Playwright/Chromium
+for end-to-end checks. These are not application runtime dependencies.
 
 ```sh
+python explorer/tools/build.py
 node explorer/tests/test_foundation.cjs
 node explorer/tests/test_engine.cjs
+node explorer/tests/test_advanced.cjs
+node explorer/tests/test_worker.cjs
+
+# Tiny synthetic fixture only, outside Git; no full scientific map build.
+python explorer/tests/make_fixture.py /tmp/explorer-fixture
+node explorer/tests/test_compact.cjs /tmp/explorer-fixture
+
+# Optional independent oracle from the exact upstream checkout; no copied oracle.
+KMEROMICS_CORE_ROOT=/path/to/pinned-kmeromics \
+  python -m unittest discover -s explorer/tests -p test_oracle.py -v
+
+# Optional real-browser tests. Use a virtual environment for developer packages.
+pip install playwright
+python -m playwright install chromium
+python -m unittest discover -s explorer/tests -p test_browser.py -v
+
+# Unchanged Genome Browser regressions.
+python -m unittest discover -s tests
 ```
 
-All annotation masks use original reference coordinates. Missing annotation
-raises an availability error, while a present empty annotation selects zero
-bases. Sequence records and excluded runs are never joined for word counting.
+The package test uses `/tmp/explorer-fixture`; generate it first. The oracle
+checks upstream HEAD exactly. All new fixtures are synthetic; real benchmark
+commands and honest missing-measurement notes are in the report. The opt-in
+`explorer/tools/benchmark.py --help` runs in a real browser and writes reports
+outside Git. Do not run heavy tests on a busy scientific server.
+
+## Standalone release
+
+```sh
+python explorer/tools/package.py \
+  --output /path/outside/git/kmeromics-explorer-0.2.0-preview.zip
+```
+
+The application-only archive includes generated Worker/map assets, original
+browser assets, vendor/source license notices, version information, report and
+SHA-256 checksums. It contains no scientific genome packages and does not rebuild
+or alter them. Validate package scientific contents with the existing original
+validation commands; Explorer introduces no new genome storage format.
+
+## Pinned core dependency
+
+`vendor/core-0.1.0` contains compiled scalar/SIMD factories, the upstream ABI
+adapter, license and checksums from `bioset-org/kmeromics` commit
+`b42e491c6ea5d5abb6420c0087ac6297c87610b4` (Core 0.1.0, Emscripten 4.0.22).
+There are no copied C algorithm sources. The build verifies vendored hashes.
+To reproduce these release artifacts, build the exact upstream revision using
+its phase-1 instructions, then run:
+
+```sh
+python explorer/tools/import_core.py /path/to/exact/core-checkout
+python explorer/tools/build.py
+```
+
+Core changes require a separate agreed branch in the research repository.
+All further modules should share context, source adapters, normalized masks,
+Worker cancellation and metadata contracts rather than implement new counters.
