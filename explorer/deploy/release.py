@@ -102,7 +102,9 @@ def stage(root, args):
     if not re.fullmatch('[0-9a-f]{64}', args.sha256) or digest(archive) != args.sha256:
         raise ValueError('Archive SHA-256 mismatch')
     releases = root/'releases'
-    releases.mkdir(exist_ok=True, mode=0o755)
+    if not releases.exists():
+        releases.mkdir(mode=0o755)
+        releases.chmod(0o755)
     destination = releases/version
     if destination.exists() or destination.is_symlink():
         raise ValueError('Release already exists; never overwrite a release')
@@ -157,7 +159,9 @@ def main():
     sub.add_parser('status')
     args = parser.parse_args()
     root = args.root.resolve()
-    root.mkdir(parents=True, exist_ok=True, mode=0o755)
+    if not root.exists():
+        root.mkdir(parents=True, mode=0o755)
+        root.chmod(0o755)
     with (root/'.release.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         metadata = None

@@ -302,3 +302,23 @@ content and the application; it is not a test of the production vhost/TLS or
 real ATH/ALY performance. The owner must run the production checks above after
 installing the include. No production-server connection or genome build is
 performed by packaging.
+
+### Measured development verification
+
+The isolated check passed with Apache **2.4.71 (Debian)** and Chromium
+**151.0.7922.34**. It verified configtest, namespace redirects, original-site
+sentinel preservation, JS MIME, scoped no-cache headers, byte ranges, real WASM
+synthetic spectrum, auxiliary map and stage/update/rollback. Unit tests also
+reject corrupt/unsafe archives, unexpected commits and overwriting releases,
+and check public-asset permissions under a restrictive 0077 process umask. This
+is compatible Apache 2.4 configuration evidence, not a remote Ubuntu/TLS check.
+
+Reproduce on a development workstation (do not start the isolated root-user
+Apache process on the production host):
+
+```sh
+python3 -m unittest discover -s explorer/tests -p test_release.py -v
+# Requires a non-root user, Apache modules, Playwright and Chromium locally:
+python3 explorer/tests/apache_smoke.py --archive /path/to/application-release.zip \
+  --report /tmp/explorer-apache-smoke.json
+```

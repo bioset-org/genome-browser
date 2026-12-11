@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -40,10 +41,12 @@ class ReleaseLifecycle(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp);root = base/'site'
             def run(*args):
-                return json.loads(subprocess.check_output([sys.executable,str(TOOL),'--root',str(root),*args],text=True))
+                return json.loads(subprocess.check_output([sys.executable,str(TOOL),'--root',str(root),*args],text=True,preexec_fn=lambda:os.umask(0o077)))
             one,sha = archive(base,'a')
             staged = run('stage','--archive',str(one),'--sha256',sha,'--version','first','--expect-commit','a'*40)
             self.assertIsNone(staged['current'])
+            self.assertEqual(root.stat().st_mode&0o777,0o755)
+            self.assertEqual((root/'releases').stat().st_mode&0o777,0o755)
             self.assertEqual((root/'releases/first/browser/index.html').stat().st_mode&0o777,0o644)
             self.assertEqual((root/'releases/first').stat().st_mode&0o777,0o755)
             self.assertEqual(run('activate','first')['current'],'releases/first')
