@@ -98,6 +98,12 @@ outside Git. Do not run heavy tests on a busy scientific server.
 
 ## Standalone release
 
+For Ubuntu Apache at `https://gmap.bioset.org/explorer/`, use the
+[test deployment, update and rollback runbook](../docs/explorer-apache-deployment.md).
+The archive includes `deployment/apache-explorer.conf` and a checksum-verifying
+`deployment/release.py`; these never edit/reload Apache or rebuild genomes.
+
+
 ```sh
 python explorer/tools/package.py \
   --output /path/outside/git/kmeromics-explorer-0.2.0-preview.zip
