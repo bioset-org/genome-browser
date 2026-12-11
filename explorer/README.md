@@ -32,6 +32,11 @@ Remote packages need same-origin/CORS access. Original Range, twoBit part fallba
 indexed containers, scientific IDs and offline loading are retained. This branch
 does not deploy or replace the published site.
 
+For Cloud preview authentication failures, local HTTP commands and a future
+isolated `/explorer/` deployment plan, see
+[alternative preview instructions](../docs/explorer-preview.md). Deployment is
+not performed by these instructions.
+
 ## Analysis
 
 Select records/range, k, strand, words, memory allowance and Structural Filters.
