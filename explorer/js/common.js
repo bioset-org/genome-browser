@@ -7,6 +7,7 @@ globalThis.Explorer=globalThis.Explorer||{};
  E.stable=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v);
  E.word=(code,k)=>{let s='';for(let i=0;i<k;i++){s='ACGT'[code%4]+s;code=Math.floor(code/4);}return s;};
  E.code=s=>{E.assert(/^[ACGT]+$/i.test(s),'Words must contain A/C/G/T');return [...s.toUpperCase()].reduce((n,c)=>4*n+'ACGT'.indexOf(c),0);};
+ E.rcCode=(code,k)=>{let out=0;for(let i=0;i<k;i++){out=out*4+3-code%4;code=Math.floor(code/4);}return out;};
  E.rc=s=>[...s.toUpperCase()].reverse().map(c=>({A:'T',C:'G',G:'C',T:'A',N:'N',R:'Y',Y:'R',S:'S',W:'W',K:'M',M:'K',B:'V',V:'B',D:'H',H:'D'})[c]||'N').join('');
  E.union=spans=>{const a=spans.filter(([a,b])=>a<b).map(p=>[...p]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),out=[];for(const [x,y]of a){const p=out.at(-1);if(p&&x<=p[1])p[1]=Math.max(y,p[1]);else out.push([x,y]);}return out;};
  E.intersect=(a,b)=>{const out=[];let i=0,j=0;while(i<a.length&&j<b.length){const lo=Math.max(a[i][0],b[j][0]),hi=Math.min(a[i][1],b[j][1]);if(lo<hi)out.push([lo,hi]);if(a[i][1]<b[j][1])i++;else j++;}return out;};
@@ -23,7 +24,7 @@ globalThis.Explorer=globalThis.Explorer||{};
  };
  E.formatExpression=ast=>ast.op==='category'?JSON.stringify(ast.id):ast.op==='NOT'?`NOT (${E.formatExpression(ast.arg)})`:`(${E.formatExpression(ast.left)} ${ast.op} ${E.formatExpression(ast.right)})`;
  E.evaluateMask=async(ast,resolve,range)=>{
-  if(ast.op==='category')return ast.id.toUpperCase()==='ALL'?[range]:E.intersect(E.union(await resolve(ast.id)),[range]);
+  if(ast.op==='category')return ast.id.toUpperCase()==='ALL'?(range[0]<range[1]?[range]:[]):E.intersect(E.union(await resolve(ast.id)),[range]);
   if(ast.op==='NOT')return E.subtract([range],await E.evaluateMask(ast.arg,resolve,range));
   const a=await E.evaluateMask(ast.left,resolve,range),b=await E.evaluateMask(ast.right,resolve,range);return ast.op==='AND'?E.intersect(a,b):E.union([...a,...b]);
  };

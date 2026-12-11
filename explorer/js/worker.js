@@ -8,6 +8,9 @@ async function handle(method,args,task){
  case 'run':return service.run(args.context,args.module,task);
  case 'page':return service.page(args.id,args.options,task);
  case 'result':return service.summary(service.result(args.id),true);
+ case 'plot':return service.plotData(args.id,args);
+ case 'elementPlots':return service.elementPlots(args.id,args);
+ case 'elementPage':return service.elementPage(args.id,args);
  case 'windows':{const r=service.result(args.id);return {rows:r.windows.slice(args.offset||0,(args.offset||0)+(args.limit||100)),total:r.windows.length,metadata:r.metadata};}
  case 'pin':args.pinned?service.pinned.add(args.id):service.pinned.delete(args.id);return true;
  case 'source':return service.source(args.id).descriptor();
