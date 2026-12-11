@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Bundle local Worker assets for HTTP/file://; keep the existing browser untouched."""
+from pathlib import Path
+import hashlib,json
+root=Path(__file__).resolve().parents[2];app=root/'explorer';out=app/'build';out.mkdir(exist_ok=True)
+vendor=app/'vendor/core-0.1.0';manifest=json.loads((vendor/'manifest.json').read_text())
+for name,row in manifest['files'].items():
+ if hashlib.sha256((vendor/name).read_bytes()).hexdigest()!=row['sha256']:raise SystemExit('Core artifact checksum mismatch: '+name)
+parts=['var window=globalThis;']
+for file,name in [('scalar.js','KmeromicsScalar'),('simd.js','KmeromicsSIMD')]:parts.extend([(vendor/file).read_text(),f'globalThis.{name}=KmeromicsCore;'])
+parts.append((vendor/'adapter.js').read_text())
+for path in ['browser/js/profiles.js','browser/js/sequence.js','browser/js/catalog.js','browser/js/compact.js','browser/js/data.js','explorer/js/common.js','explorer/js/hash.js','explorer/js/sources.js','explorer/js/annotations.js','explorer/js/engine.js','explorer/js/advanced.js','explorer/js/export.js','explorer/js/worker.js']:
+ p=root/path
+ if p.exists():parts.append(p.read_text())
+(out/'worker-bundle.js').write_text('globalThis.ExplorerWorkerSource='+json.dumps('\n'.join(parts))+';\n')
+html=(root/'browser/index.html').read_text().replace('<head>','<head><base href="../../browser/">').replace('</body>','<script src="../explorer/js/map-bridge.js"></script></body>')
+(out/'map.html').write_text(html)
+print(out)

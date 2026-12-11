@@ -1,0 +1,28 @@
+{
+  "version": "0.1.0",
+  "repository": "bioset-org/kmeromics",
+  "commit": "b42e491c6ea5d5abb6420c0087ac6297c87610b4",
+  "toolchain": "Emscripten 4.0.22, Release C17",
+  "files": {
+    "scalar.js": {
+      "sha256": "742289e10f9338b6cb3ff619eb9020ef0a1824056b5315f44e10af717949487d",
+      "bytes": 30487,
+      "upstream": "core/build/wasm/kmeromics.js"
+    },
+    "simd.js": {
+      "sha256": "75b608bcbb8ce89bb48f98133e6e280f4ef72792ad1792cc44b2b7beb63b5c5e",
+      "bytes": 32769,
+      "upstream": "core/build/wasm-simd/kmeromics.js"
+    },
+    "adapter.js": {
+      "sha256": "b57d308ebac53985e26ccfc57ca283e7ca919bd5700865265499dd9df663ebbe",
+      "bytes": 10526,
+      "upstream": "core/wasm/adapter.js"
+    },
+    "LICENSE": {
+      "sha256": "f2e7beaca485b8ede2110272acc327f6f69248530e65fd9ac801ea939414f34f",
+      "bytes": 1232,
+      "upstream": "core/LICENSE"
+    }
+  }
+}

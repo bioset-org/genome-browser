@@ -1,0 +1,26 @@
+'use strict';
+const service=new Explorer.Engine();let queue=Promise.resolve();const cancelled=new Set();
+function taskFor(id){const controller=new AbortController();if(cancelled.has(id))controller.abort();return {id,controller,signal:controller.signal,started:performance.now(),timings:{prepare_ms:0,mask_ms:0,compute_ms:0,total_ms:0},progress:value=>postMessage({type:'progress',id,value})};}
+async function handle(method,args,task){
+ switch(method){
+ case 'load':return service.load(args,task);
+ case 'annotate':return service.annotate(args.sourceId,args.files,args.options,task);
+ case 'run':return service.run(args.context,args.module,task);
+ case 'page':return service.page(args.id,args.options,task);
+ case 'result':return service.summary(service.result(args.id),true);
+ case 'windows':{const r=service.result(args.id);return {rows:r.windows.slice(args.offset||0,(args.offset||0)+(args.limit||100)),total:r.windows.length,metadata:r.metadata};}
+ case 'pin':args.pinned?service.pinned.add(args.id):service.pinned.delete(args.id);return true;
+ case 'source':return service.source(args.id).descriptor();
+ case 'manifest':return service.source(args.id).manifest||null;
+ case 'map':return service.map(args,task);
+ case 'elements':return service.elementStats(args.context,task);
+ case 'comparison':return service.compare(args.ids,args,task);
+ case 'export':return service.export(args,task);
+ default:throw Error('Unknown worker method '+method);
+ }
+}
+onmessage=({data})=>{if(data.type==='cancel'){cancelled.add(data.id);if(service.active?.id===data.id)service.active.controller.abort();return;}
+ if(data.type==='exportAck'){globalThis.__exportAcks?.get(data.id)?.();return;}
+ if(data.type!=='request')return;
+ queue=queue.then(async()=>{const task=taskFor(data.id);service.active=task;try{task.signal.throwIfAborted();const value=await handle(data.method,data.args,task);task.signal.throwIfAborted();postMessage({type:'response',id:data.id,value});}catch(error){postMessage({type:'error',id:data.id,error:{name:error.name,message:error.message,cancelled:task.signal.aborted}});}finally{service.active=null;cancelled.delete(data.id);}});
+};
