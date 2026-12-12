@@ -119,7 +119,9 @@
   ) => {
     const descriptors = [],
       all = [];
-    let memory = 0;
+    let memory = 0,
+      currentRecords = new Set(),
+      currentRanges = new Map();
     const warnings = [],
       recordById = new Map(source.records.map((r) => [r.id, r])),
       aliases = options.aliases || {},
@@ -136,17 +138,21 @@
           b <= r.length,
         `Annotation outside ${id} [0,${r.length}): [${a},${b})`,
       );
+      currentRecords.add(r.key);
       return r;
     };
     function emit(e) {
       memory += 384 + JSON.stringify(e).length * 2;
       E.assert(
         memory < (options.annotationMiB ?? 64) * 1048576,
-        "Annotation exceeds configured resident allowance; use a chromosome-specific annotation or raise the allowance",
+        `Annotation result estimate ${(memory / 1048576).toFixed(1)} MiB exceeds resident allowance ${options.annotationMiB ?? 64} MiB; use a smaller annotation scope or local storage.`,
       );
       all.push(e);
     }
     for (const file of files) {
+      currentRecords = new Set();
+      currentRanges = new Map();
+      const displayName = file.originalName || file.name;
       const hash = new E.SHA256(),
         fileRows = [],
         models = new Map(),
@@ -168,14 +174,30 @@
         embedded = false;
       for await (const line of E.lines(file, signal, hash)) {
         ordinal++;
+        if (file.sourceSha && line.startsWith("#@original-line=")) {
+          ordinal = Number(line.slice(16)) - 1;
+          continue;
+        }
+        if (line.startsWith("##sequence-region ")) {
+          const [, id, a, b] = line.trim().split(/\s+/);
+          const r = checkedRecord(id, Number(a) - 1, Number(b));
+          currentRanges.set(
+            r.key,
+            E.union([
+              ...(currentRanges.get(r.key) || []),
+              [Number(a) - 1, Number(b)],
+            ]),
+          );
+        }
         if (line === "##FASTA") {
           embedded = true;
           continue;
         }
         if (embedded) continue;
         E.assert(
-          ordinal * 512 < (options.annotationMiB ?? 64) * 1048576,
-          "Annotation parser workspace exceeds allowance",
+          (options.staged ? memory : ordinal * 512) <
+            (options.annotationMiB ?? 64) * 1048576,
+          `Annotation parser workspace estimate ${((options.staged ? memory : ordinal * 512) / 1048576).toFixed(1)} MiB exceeds allowance ${options.annotationMiB ?? 64} MiB. Save the genome locally for bounded annotation import.`,
         );
         if (
           !line.trim() ||
@@ -223,8 +245,10 @@
             segments,
             category: bedCategory,
             strand,
-            attributes: { columns: v.slice(3) },
-            provenance: file.name,
+            attributes: options.attributeStore
+              ? await options.attributeStore({ columns: v.slice(3) }, v)
+              : { columns: v.slice(3) },
+            provenance: displayName,
           });
           continue;
         }
@@ -247,8 +271,10 @@
             family: v[9],
             repeatClass: parts[0],
             repeatSubclass: parts.slice(1).join("/"),
-            attributes: { fields: v },
-            provenance: file.name,
+            attributes: options.attributeStore
+              ? await options.attributeStore({ fields: v }, v)
+              : { fields: v },
+            provenance: displayName,
           });
           continue;
         }
@@ -260,8 +286,16 @@
         const a = Number(v[3]) - 1,
           b = Number(v[4]),
           r = checkedRecord(v[0], a, b),
-          attrs =
-            format === "gtf" ? E.gtfAttributes(v[8]) : E.gffAttributes(v[8]),
+          attrs = options.attributeStore
+            ? await options.attributeStore(
+                format === "gtf"
+                  ? E.gtfAttributes(v[8])
+                  : E.gffAttributes(v[8]),
+                v,
+              )
+            : format === "gtf"
+              ? E.gtfAttributes(v[8])
+              : E.gffAttributes(v[8]),
           category = canonical(v[2]);
         E.assert(
           ["+", "-", ".", "?"].includes(v[6]),
@@ -301,13 +335,15 @@
             gene,
             attributes: attrs,
             phase: v[7],
-            provenance: file.name,
+            provenance: displayName,
           };
         fileRows.push(e);
-        memory += v[8].length * 2 + 128;
+        memory +=
+          (options.staged ? JSON.stringify(attrs).length : v[8].length) * 2 +
+          128;
         E.assert(
           memory < (options.annotationMiB ?? 64) * 1048576,
-          "Annotation model workspace exceeds allowance",
+          `Annotation model workspace estimate ${(memory / 1048576).toFixed(1)} MiB exceeds allowance ${options.annotationMiB ?? 64} MiB. Save the genome locally for chromosome-wise import, or use a smaller annotation scope.`,
         );
         if (ordinal % 1000 === 0) {
           progress({
@@ -318,7 +354,7 @@
           await E.tick();
         }
       }
-      const sha = hash.digest(),
+      const sha = file.sourceSha || hash.digest(),
         namespace = sha.slice(0, 16);
       E.assert(
         ![...source.annotationFiles, ...descriptors].some(
@@ -327,10 +363,19 @@
         "This annotation file is already imported; duplicate imports would duplicate biological elements",
       );
       descriptors.push({
-        name: file.name,
+        name: displayName,
         format,
         sha256: sha,
         bytes: file.size,
+        scope_records: [...currentRecords],
+        scope_ranges: Object.fromEntries(
+          [...currentRecords].map((key) => [
+            key,
+            currentRanges.get(key) || [
+              [0, source.records.find((r) => r.key === key).length],
+            ],
+          ]),
+        ),
         import_options: {
           aliases,
           bedCategory,
@@ -413,7 +458,7 @@
                 inference:
                   "span from supplied transcript/child annotation; ends may be incomplete",
               },
-              provenance: file.name,
+              provenance: displayName,
             };
             geneGroups.set(key, g);
           }
@@ -425,7 +470,26 @@
         g.segments = [[g.start, g.end]];
         fileRows.push(g);
       }
+      const suppliedTranscripts = new Set(
+        fileRows.filter((e) => e.category === "transcript").map((e) => e.id),
+      );
       for (const model of models.values()) {
+        if (!suppliedTranscripts.has(model.id) && !known.has(model.id))
+          fileRows.push({
+            id: model.id,
+            record: model.record,
+            strand: model.strand,
+            start: model.start,
+            end: model.end,
+            segments: [[model.start, model.end]],
+            category: "transcript",
+            parents: model.gene ? [model.gene] : [],
+            attributes: {
+              inference:
+                "genomic span from supplied children; not a spliced sequence",
+            },
+            provenance: displayName,
+          });
         const exons = E.union(model.exons.map((e) => [e.start, e.end]));
         for (let i = 1; i < exons.length; i++)
           if (exons[i - 1][1] < exons[i][0])
@@ -437,11 +501,12 @@
               end: exons[i][0],
               segments: [[exons[i - 1][1], exons[i][0]]],
               category: "intron",
+              parents: [model.id],
               attributes: {
                 transcript: model.id,
                 inference: "between exons of this transcript",
               },
-              provenance: file.name,
+              provenance: displayName,
             });
         if (model.cds.length) {
           const lo = Math.min(...model.cds.map((e) => e.start)),
@@ -458,13 +523,32 @@
         }
       }
       const objects = new Map();
-      const expanded = fileRows.flatMap((e) =>
-        e.category === "cds" && e.parents?.length > 1
-          ? e.parents.map((parent) => ({ ...e, parents: [parent] }))
-          : [e],
-      );
+      const inputEmpty = fileRows.length === 0;
+      models.clear();
+      known.clear();
+      geneGroups.clear();
+      existingGenes.clear();
+      // Release each parsed row after all transcript inference has completed.
+      // The reducer and its biological identities are unchanged.
+      const expanded = (function* () {
+        for (let i = 0; i < fileRows.length; i++) {
+          const e = fileRows[i];
+          fileRows[i] = null;
+          if (e.category === "cds" && e.parents?.length > 1)
+            for (const parent of e.parents) yield { ...e, parents: [parent] };
+          else yield e;
+        }
+      })();
+      let mergedRows = 0;
       for (const e of expanded) {
-        if (e.category === "transcript") continue;
+        if (++mergedRows % 2048 === 0) {
+          signal?.throwIfAborted();
+          progress({
+            phase: "Grouping biological elements",
+            records: mergedRows,
+          });
+          await E.tick();
+        }
         const intervalIdentity = [
             "exon",
             "intron",
@@ -498,14 +582,19 @@
         object.start = Math.min(object.start, e.start);
         object.end = Math.max(object.end, e.end);
         object.segments.push(...e.segments);
+        object.parents = [
+          ...new Set([...(object.parents || []), ...(e.parents || [])]),
+        ];
         object.memberIds.push(e.id);
         object.attributes.push(e.attributes);
       }
+      fileRows.length = 0;
+      memory = 0; // Intermediate and final model estimates are distinct stages.
       for (const object of objects.values()) {
         object.segments = E.union(object.segments);
         emit(object);
       }
-      if (format === "bed" && !fileRows.length)
+      if (format === "bed" && inputEmpty)
         descriptors.at(-1).emptyCategory = bedCategory;
     }
     // Publish atomically only after all identifiers and bounds have passed.
@@ -552,11 +641,32 @@
                 repeatmasker: "RepeatMasker elements",
               }[id] || id,
         );
+        const descriptor = descriptors.find((d) =>
+          e.id.startsWith(d.sha256.slice(0, 16) + ":"),
+        );
+        c.availableRecords = [
+          ...new Set([
+            ...(c.availableRecords || []),
+            ...(descriptor?.scope_records || [e.record]),
+          ]),
+        ];
+        c.availableRanges ||= {};
+        for (const [key, ranges] of Object.entries(
+          descriptor?.scope_ranges || {},
+        ))
+          c.availableRanges[key] = E.union([
+            ...(c.availableRanges[key] || []),
+            ...ranges,
+          ]);
         if (!c.elements.has(e.record)) c.elements.set(e.record, []);
         c.elements.get(e.record).push(e);
       }
     }
-    for (const d of descriptors) if (d.emptyCategory) category(d.emptyCategory);
+    for (const d of descriptors)
+      if (d.emptyCategory)
+        category(d.emptyCategory).availableRecords = source.records.map(
+          (r) => r.key,
+        );
     if (cats.has("gene"))
       cats.set("intergenic", {
         id: "intergenic",

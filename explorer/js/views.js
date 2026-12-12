@@ -7,7 +7,7 @@
     const mode = options.mode || "top",
       metric = options.metric || "frequency_selected",
       limit = Math.min(1000, Math.max(10, Number(options.limit) || 30)),
-      hide = !!options.hideAbsent;
+      hide = mode === "top" || !!options.hideAbsent;
     E.assert(
       ["top", "full", "rank", "histogram", "oe"].includes(mode),
       "Unknown spectrum view",

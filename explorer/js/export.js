@@ -190,6 +190,10 @@
         metadata = {
           ...metadata,
           populations: args.ids.map((id) => this.result(id).metadata),
+          comparison_timings:
+            this.lastComparisonTiming?.ids.join("|") === args.ids.join("|")
+              ? this.lastComparisonTiming
+              : null,
         };
       const sep = format === "csv" ? "," : "\t",
         json = format === "json";

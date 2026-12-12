@@ -42,6 +42,44 @@ for (const f of ["common", "hash", "sources"])
   const waiting = new Explorer.LocalSource(stalled).init(controller.signal);
   setTimeout(() => controller.abort(), 20);
   await assert.rejects(waiting, (e) => e.name === "AbortError");
+  const native = globalThis.DecompressionStream,
+    writes = [];
+  globalThis.DecompressionStream = class {
+    constructor(format) {
+      const gate = new TransformStream({
+          transform(bytes, c) {
+            writes.push(bytes.length);
+            c.enqueue(bytes);
+          },
+        }),
+        decode = new native(format);
+      return {
+        writable: gate.writable,
+        readable: gate.readable.pipeThrough(decode),
+      };
+    }
+  };
+  try {
+    let state = 17;
+    const dna = new Uint8Array(300000);
+    for (let i = 0; i < dna.length; i++) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      dna[i] = "ACGT".charCodeAt(state >>> 30);
+    }
+    const compressed = zlib.gzipSync(
+      Buffer.concat([Buffer.from(">bounded\n"), Buffer.from(dna)]),
+    );
+    await new Explorer.LocalSource(
+      new File([compressed], "bounded.fa.gz"),
+    ).init();
+    assert(writes.length > 1);
+    assert(
+      Math.max(...writes) <= 4096,
+      "Native gzip writes must be bounded independently of File.stream chunk size",
+    );
+  } finally {
+    globalThis.DecompressionStream = native;
+  }
   const big = new Explorer.LocalSource(
     new File([zlib.gzipSync(">big\n" + "ACGT".repeat(1500000))], "big.fa.gz"),
   );

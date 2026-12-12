@@ -1,0 +1,676 @@
+{
+  "synthetic": true,
+  "physical_android": false,
+  "application": "0.3.0-preview",
+  "core_commit": "b42e491c6ea5d5abb6420c0087ac6297c87610b4",
+  "method": "Two independent scans per mode/k; each completed result dropped to prevent result-cache hits. 4 KiB gzip input pieces. Shared cloud Chromium; timings include Worker/transport, not Canvas completion. Canonical one-record artificial sequence repeats a seeded 65536-base chunk.",
+  "sizes": [
+    {
+      "bases": 1000000,
+      "compressed_input_bytes": 332618,
+      "prepared_sequence_bytes": 250384,
+      "import_ms": 310.70000000018626,
+      "metrics": {
+        "4": {
+          "streaming": {
+            "mean_request_ms": 94.4499999997206,
+            "gzip_scans": [
+              0
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 59.35000000009313,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "8": {
+          "streaming": {
+            "mean_request_ms": 81.79999999981374,
+            "gzip_scans": [
+              0
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 74.4499999997206,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "10": {
+          "streaming": {
+            "mean_request_ms": 122.20000000018626,
+            "gzip_scans": [
+              0
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 79.34999999962747,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "12": {
+          "streaming": {
+            "mean_request_ms": 228.85000000009313,
+            "gzip_scans": [
+              0
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 163.20000000018626,
+            "gzip_scans": [
+              0
+            ]
+          }
+        }
+      },
+      "wasm_heap_bytes": [
+        16777216,
+        161218560
+      ],
+      "modules": [
+        {
+          "module": "distribution",
+          "request_ms": 79.20000000018626,
+          "timings": {
+            "prepare_ms": 0,
+            "mask_ms": 0,
+            "compute_ms": 45,
+            "total_ms": 78.5,
+            "local_block_read_ms": 31.100000000558794,
+            "wasm_feed_ms": 43.49999999906868,
+            "wasm_input_prepare_ms": 1.5000000009313226
+          }
+        },
+        {
+          "module": "search",
+          "request_ms": 76.90000000037253,
+          "timings": {
+            "prepare_ms": 0,
+            "mask_ms": 0,
+            "compute_ms": 30.899999999441206,
+            "total_ms": 73.6000000005588,
+            "wasm_feed_ms": 29.399999998509884,
+            "wasm_input_prepare_ms": 1.5000000009313226
+          }
+        }
+      ]
+    },
+    {
+      "bases": 10000000,
+      "compressed_input_bytes": 3324769,
+      "prepared_sequence_bytes": 2503672,
+      "import_ms": 2275.600000000559,
+      "metrics": {
+        "4": {
+          "streaming": {
+            "mean_request_ms": 1296.3500000000931,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 632.0000000004657,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "8": {
+          "streaming": {
+            "mean_request_ms": 1375.4500000001863,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 764.2999999993481,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "10": {
+          "streaming": {
+            "mean_request_ms": 1736.25,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 962.3999999999069,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "12": {
+          "streaming": {
+            "mean_request_ms": 2429.8499999996275,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 1282.5999999996275,
+            "gzip_scans": [
+              0
+            ]
+          }
+        }
+      },
+      "wasm_heap_bytes": [
+        16777216,
+        161218560
+      ],
+      "modules": [
+        {
+          "module": "distribution",
+          "request_ms": 656.7000000001863,
+          "timings": {
+            "prepare_ms": 0.10000000055879354,
+            "mask_ms": 0,
+            "compute_ms": 379.69999999180436,
+            "total_ms": 656,
+            "local_block_read_ms": 267.90000000502914,
+            "wasm_feed_ms": 370.0999999921769,
+            "wasm_input_prepare_ms": 9.499999999068677
+          }
+        },
+        {
+          "module": "search",
+          "request_ms": 907.4000000003725,
+          "timings": {
+            "prepare_ms": 0,
+            "mask_ms": 0,
+            "compute_ms": 269.49999999720603,
+            "total_ms": 906.0999999996275,
+            "wasm_feed_ms": 254.20000000763685,
+            "wasm_input_prepare_ms": 15.099999990314245
+          }
+        }
+      ]
+    },
+    {
+      "bases": 30000000,
+      "compressed_input_bytes": 9974000,
+      "prepared_sequence_bytes": 7510992,
+      "import_ms": 4975.300000000745,
+      "metrics": {
+        "4": {
+          "streaming": {
+            "mean_request_ms": 3592.149999999441,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 1244.8000000002794,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "8": {
+          "streaming": {
+            "mean_request_ms": 3675.5999999996275,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 1325.9500000001863,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "10": {
+          "streaming": {
+            "mean_request_ms": 4433.250000000466,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 1648.6499999999069,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "12": {
+          "streaming": {
+            "mean_request_ms": 5073.5,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 2282.5,
+            "gzip_scans": [
+              0
+            ]
+          }
+        }
+      },
+      "wasm_heap_bytes": [
+        16777216,
+        161218560
+      ],
+      "modules": [
+        {
+          "module": "distribution",
+          "request_ms": 1872.5,
+          "timings": {
+            "prepare_ms": 0.09999999962747097,
+            "mask_ms": 0,
+            "compute_ms": 1111.9999999878928,
+            "total_ms": 1871.7000000001863,
+            "local_block_read_ms": 727.1000000061467,
+            "wasm_feed_ms": 1081.3999999966472,
+            "wasm_input_prepare_ms": 29.49999999254942
+          }
+        },
+        {
+          "module": "search",
+          "request_ms": 1615.0999999996275,
+          "timings": {
+            "prepare_ms": 0.10000000055879354,
+            "mask_ms": 0,
+            "compute_ms": 766.800000003539,
+            "total_ms": 1613.8999999994412,
+            "local_block_read_ms": 803.9000000040978,
+            "wasm_feed_ms": 725.2000000160187,
+            "wasm_input_prepare_ms": 37.899999988265336
+          }
+        }
+      ]
+    },
+    {
+      "bases": 120000000,
+      "compressed_input_bytes": 39895593,
+      "prepared_sequence_bytes": 30043968,
+      "import_ms": 32161.299999999814,
+      "metrics": {
+        "4": {
+          "streaming": {
+            "mean_request_ms": 22546.850000000093,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 4992.600000000093,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "8": {
+          "streaming": {
+            "mean_request_ms": 19182.94999999972,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 4729.199999999721,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "10": {
+          "streaming": {
+            "mean_request_ms": 18368.19999999972,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 5654.149999999907,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "12": {
+          "streaming": {
+            "mean_request_ms": 21744.649999999907,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 10881.549999999814,
+            "gzip_scans": [
+              0
+            ]
+          }
+        }
+      },
+      "wasm_heap_bytes": [
+        16777216,
+        161218560
+      ],
+      "modules": [
+        {
+          "module": "distribution",
+          "request_ms": 8779.599999999627,
+          "timings": {
+            "prepare_ms": 0.30000000074505806,
+            "mask_ms": 0,
+            "compute_ms": 4777.999999989755,
+            "total_ms": 8778.900000000373,
+            "local_block_read_ms": 3781.0000000279397,
+            "wasm_feed_ms": 4645.000000026077,
+            "wasm_input_prepare_ms": 128.79999996349216
+          }
+        },
+        {
+          "module": "search",
+          "request_ms": 6247.799999999814,
+          "timings": {
+            "prepare_ms": 0.599999999627471,
+            "mask_ms": 0,
+            "compute_ms": 3106.0999999707565,
+            "total_ms": 6246.799999999814,
+            "local_block_read_ms": 3014.8000000128523,
+            "wasm_feed_ms": 2975.400000006892,
+            "wasm_input_prepare_ms": 126.59999996609986
+          }
+        }
+      ]
+    },
+    {
+      "bases": 250000000,
+      "compressed_input_bytes": 83115646,
+      "prepared_sequence_bytes": 62591560,
+      "import_ms": 44836.699999999255,
+      "metrics": {
+        "4": {
+          "streaming": {
+            "mean_request_ms": 29091.250000000466,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 9825.25,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "8": {
+          "streaming": {
+            "mean_request_ms": 29460.799999999348,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 10277.349999999627,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "10": {
+          "streaming": {
+            "mean_request_ms": 33698.39999999991,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 12085.549999999814,
+            "gzip_scans": [
+              0
+            ]
+          }
+        },
+        "12": {
+          "streaming": {
+            "mean_request_ms": 44709.44999999972,
+            "gzip_scans": [
+              1
+            ]
+          },
+          "prepared": {
+            "mean_request_ms": 19808.699999999255,
+            "gzip_scans": [
+              0
+            ]
+          }
+        }
+      },
+      "wasm_heap_bytes": [
+        16777216,
+        161218560
+      ],
+      "modules": [
+        {
+          "module": "distribution",
+          "request_ms": 16023.599999999627,
+          "timings": {
+            "prepare_ms": 2.900000000372529,
+            "mask_ms": 0,
+            "compute_ms": 9333.199999872595,
+            "total_ms": 16022.799999998882,
+            "local_block_read_ms": 6415.700000196695,
+            "wasm_feed_ms": 9071.299999918789,
+            "wasm_input_prepare_ms": 254.599999954924
+          }
+        },
+        {
+          "module": "search",
+          "request_ms": 12391,
+          "timings": {
+            "prepare_ms": 1.099999999627471,
+            "mask_ms": 0,
+            "compute_ms": 6061.499999927357,
+            "total_ms": 12389.900000000373,
+            "local_block_read_ms": 6119.600000033155,
+            "wasm_feed_ms": 5814.099999943748,
+            "wasm_input_prepare_ms": 242.09999998286366
+          }
+        }
+      ]
+    }
+  ],
+  "annotation_before_input_cap": {
+    "synthetic": true,
+    "physical_android": false,
+    "sample_interval_seconds": 0.1,
+    "memory_note": "Measured Chromium V8 Worker heap. Not process RSS, total browser RAM, native decompressor/OPFS allocation or Android memory. GC requested before each trial only, not inside imports. Sampling can miss short peaks. Backing storage is reported separately and must not be blindly added to heap size.",
+    "trials": [
+      {
+        "mode": "legacy",
+        "result": {
+          "passed": false,
+          "error": "Annotation model workspace estimate 64.0 MiB exceeds allowance 64 MiB. Save the genome locally for chromosome-wise import, or use a smaller annotation scope.",
+          "elapsed_ms": 1055.300000000745
+        },
+        "worker_heap_peak_used_bytes": 39272324,
+        "worker_heap_peak_total_bytes": 73400320,
+        "worker_backing_storage_peak_bytes": 233650516
+      },
+      {
+        "mode": "modern",
+        "result": {
+          "passed": true,
+          "elapsed_ms": 119344.70000000019,
+          "elements": 120000,
+          "stored_bytes": 7441853,
+          "peak_staged_text_bytes": 249820770,
+          "peak_simultaneous_logical_payload_bytes": 251309127,
+          "model_estimate": 25384650,
+          "timings": {
+            "gzip_scans": 1,
+            "file_read_wait_ms": 3.199999999254942,
+            "file_bytes_read": 2278776,
+            "fingerprint_ms": 61.09999999962747,
+            "decompression_pipeline_wait_ms": 664.6000000061467,
+            "decoded_bytes": 247171886,
+            "annotation_reduce_ms": 28106.099999998696,
+            "total_ms": 119342.19999999925
+          },
+          "files": [
+            {
+              "name": "annotation.gff3.gz",
+              "format": "gff3",
+              "sha256": "8b131c3f9d0999fd784ae5bcd141c7139b53c9e999569a082d71df8bb11fcfe0",
+              "bytes": 2278776,
+              "decoded_bytes": 247171886,
+              "lines": 120001,
+              "feature_records": 120000,
+              "objects": 120000,
+              "import_options": {
+                "aliases": {},
+                "bedCategory": "intervals",
+                "coordinate_policy": "GFF/GTF/RepeatMasker 1-based inclusive to zero-based half-open; BED unchanged",
+                "identity_policy_version": 1
+              }
+            }
+          ]
+        },
+        "worker_heap_peak_used_bytes": 60835484,
+        "worker_heap_peak_total_bytes": 113328128,
+        "worker_backing_storage_peak_bytes": 238529582
+      }
+    ]
+  },
+  "annotation_bounded": {
+    "synthetic": true,
+    "physical_android": false,
+    "sample_interval_seconds": 0.1,
+    "memory_note": "Measured Chromium V8 Worker heap. Not process RSS, total browser RAM, native decompressor/OPFS allocation or Android memory. GC requested before each trial only, not inside imports. Sampling can miss short peaks. Backing storage is reported separately and must not be blindly added to heap size.",
+    "trials": [
+      {
+        "mode": "legacy",
+        "result": {
+          "passed": false,
+          "error": "Annotation model workspace estimate 64.0 MiB exceeds allowance 64 MiB. Save the genome locally for chromosome-wise import, or use a smaller annotation scope.",
+          "elapsed_ms": 802.7999999998137
+        },
+        "worker_heap_peak_used_bytes": 45098456,
+        "worker_heap_peak_total_bytes": 74448896,
+        "worker_backing_storage_peak_bytes": 43464046
+      },
+      {
+        "mode": "modern",
+        "result": {
+          "passed": true,
+          "elapsed_ms": 135135.59999999963,
+          "elements": 120000,
+          "stored_bytes": 7441853,
+          "peak_staged_text_bytes": 249820770,
+          "peak_simultaneous_logical_payload_bytes": 251309127,
+          "model_estimate": 25384650,
+          "timings": {
+            "gzip_scans": 1,
+            "file_read_wait_ms": 6.399999998509884,
+            "file_bytes_read": 2278776,
+            "max_file_read_chunk_bytes": 2031616,
+            "fingerprint_ms": 86.90000000037253,
+            "decompression_pipeline_wait_ms": 315.8000000016764,
+            "decoded_bytes": 247171886,
+            "annotation_reduce_ms": 26117.700000000186,
+            "total_ms": 135127.2999999998
+          },
+          "files": [
+            {
+              "name": "annotation.gff3.gz",
+              "format": "gff3",
+              "sha256": "8b131c3f9d0999fd784ae5bcd141c7139b53c9e999569a082d71df8bb11fcfe0",
+              "bytes": 2278776,
+              "decoded_bytes": 247171886,
+              "lines": 120001,
+              "feature_records": 120000,
+              "objects": 120000,
+              "import_options": {
+                "aliases": {},
+                "bedCategory": "intervals",
+                "coordinate_policy": "GFF/GTF/RepeatMasker 1-based inclusive to zero-based half-open; BED unchanged",
+                "identity_policy_version": 1
+              }
+            }
+          ]
+        },
+        "worker_heap_peak_used_bytes": 58947408,
+        "worker_heap_peak_total_bytes": 109404160,
+        "worker_backing_storage_peak_bytes": 41987886
+      }
+    ]
+  },
+  "mask_lookups": {
+    "synthetic": true,
+    "language": "JavaScript",
+    "bases": 1000000,
+    "intervals": 10000,
+    "runs": [
+      {
+        "name": "binary search",
+        "selected": 370000,
+        "scan_ms": 20.786052999999995,
+        "representation_logical_payload_bytes": 160000
+      },
+      {
+        "name": "sequential cursor",
+        "selected": 370000,
+        "scan_ms": 4.900474000000003,
+        "representation_logical_payload_bytes": 160008
+      },
+      {
+        "name": "bit mask",
+        "selected": 370000,
+        "scan_ms": 1.882368999999997,
+        "representation_logical_payload_bytes": 125000,
+        "prepare_ms": 9.534165999999999
+      }
+    ],
+    "core_changed": false,
+    "memory_note": "Interval bytes describe a packed pair representation, not measured JS array heap; bitset byteLength is exact."
+  },
+  "reported_ath_controls": {
+    "source": "Owner physical Android observations; not reproduced here",
+    "assembly": "GCF_000001735.4",
+    "records": 7,
+    "length": 119668634,
+    "strand": "forward",
+    "mask": "ALL",
+    "values": {
+      "4": [
+        119481560,
+        256,
+        0
+      ],
+      "8": [
+        119480714,
+        65536,
+        0
+      ],
+      "10": [
+        119480311,
+        1047943,
+        633
+      ],
+      "12": [
+        119479919,
+        14279992,
+        2497224
+      ]
+    },
+    "columns": [
+      "eligible_starts",
+      "present",
+      "absent"
+    ]
+  }
+}

@@ -34,7 +34,10 @@
       left = 60,
       right = width - 18,
       top = 27,
-      bottom = height - 40,
+      rotated = !!model.categoryLabels?.some(
+        (label) => String(label).length > 7,
+      ),
+      bottom = height - (rotated ? 95 : 40),
       series = model.series || [],
       all = series.flatMap((s) => s.points || []),
       domain = view ||
@@ -100,8 +103,13 @@
           text: model.coordinate
             ? E.coordinateLabel(t.value)
             : Number(t.value.toPrecision(6)).toLocaleString("en-US"),
-          anchor:
-            t.fraction === 0 ? "start" : t.fraction === 1 ? "end" : "middle",
+          anchor: rotated
+            ? "end"
+            : t.fraction === 0
+              ? "start"
+              : t.fraction === 1
+                ? "end"
+                : "middle",
           fill: "#5d7069",
         });
       cmds.push({
@@ -135,7 +143,9 @@
           x: left - 7,
           y: yy + 4,
           text:
-            Math.abs(v) < 0.001 && v !== 0
+            (Math.max(Math.abs(min), Math.abs(max)) < 0.001 ||
+              Math.max(Math.abs(min), Math.abs(max)) >= 1e7) &&
+            v !== 0
               ? v.toExponential(1)
               : Number(v.toPrecision(3)).toLocaleString("en-US"),
           anchor: "end",
@@ -154,7 +164,10 @@
           .map((label, i) => ({
             value: i + 0.5,
             fraction: (i + 0.5 - a) / (b - a || 1),
-            label,
+            label:
+              String(label).length > 20
+                ? String(label).slice(0, 18) + "…"
+                : label,
           }))
           .filter(
             (t, i) =>
@@ -163,8 +176,9 @@
                   1,
                   Math.ceil(
                     (model.categoryLabels.length *
-                      8 *
-                      Math.max(2, String(t.label).length)) /
+                      (rotated ? 7 : 8) *
+                      Math.max(2, String(t.label).length) *
+                      (rotated ? 0.6 : 1)) /
                       (right - left),
                   ),
                 ) ===
@@ -177,14 +191,20 @@
       cmds.push({
         type: "text",
         x: x(t.value),
-        y: height - 17,
+        y: rotated ? bottom + 15 : height - 17,
+        rotate: rotated ? -60 : 0,
         text:
           t.label ??
           (model.coordinate
             ? E.coordinateLabel(t.value)
             : Number(t.value.toPrecision(6)).toLocaleString("en-US")),
-        anchor:
-          t.fraction === 0 ? "start" : t.fraction === 1 ? "end" : "middle",
+        anchor: rotated
+          ? "end"
+          : t.fraction === 0
+            ? "start"
+            : t.fraction === 1
+              ? "end"
+              : "middle",
         fill: "#5d7069",
       });
     cmds.push(
@@ -300,7 +320,11 @@
             : c.anchor === "middle"
               ? "center"
               : "left";
-        ctx.fillText(c.text, c.x, c.y);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(((c.rotate || 0) * Math.PI) / 180);
+        ctx.fillText(c.text, 0, 0);
+        ctx.restore();
       }
       if (c.type === "line") {
         ctx.beginPath();
@@ -325,7 +349,7 @@
     const body = cmds
       .map((c) =>
         c.type === "text"
-          ? `<text x="${c.x}" y="${c.y}" text-anchor="${c.anchor}" fill="${c.fill}" font-family="sans-serif" font-size="11">${xml(c.text)}</text>`
+          ? `<text x="${c.x}" y="${c.y}" text-anchor="${c.anchor}" fill="${c.fill}" font-family="sans-serif" font-size="11" transform="rotate(${c.rotate || 0} ${c.x} ${c.y})">${xml(c.text)}</text>`
           : `<${c.type} ${Object.entries(c)
               .filter(([k]) => k !== "type")
               .map(

@@ -1361,3 +1361,35 @@ body:has(.operation-active) {
 .toolbar > .operation-feedback {
   flex-basis: 100%;
 }
+/* Integer values stay intact; narrow screens rearrange metrics instead of digits. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.cards .stat strong {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: clamp(16px, 2vw, 21px);
+}
+.analysis-time {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+#library-list article {
+  overflow-wrap: anywhere;
+}
+#library-list button {
+  margin: 4px;
+}
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cards .stat {
+  flex: 1 1 170px;
+  min-width: auto;
+  max-width: 100%;
+}
+.cards .stat span {
+  overflow-wrap: anywhere;
+}

@@ -117,8 +117,10 @@
     check(e) {
       E.assert(!e, "Core execution error " + e);
     }
-    finish() {
+    finish(metrics) {
+      const before = performance.now();
       this.check(this.m._kcw_finish(this.ptr));
+      E.addTiming(metrics, "wasm_finish_ms", performance.now() - before);
       return KmeromicsAdapter.stats(this.m, this.statsPtr);
     }
     snapshot() {
@@ -147,6 +149,17 @@
       this.serial = 0;
       this.active = null;
       this.lastResult = null;
+    }
+    releaseCore() {
+      for (const id of [...this.results.keys()]) this.drop(id);
+      for (const value of this.maskCache.values()) value.handle?.free();
+      this.maskCache.clear();
+      this.maskCacheBytes = 0;
+      if (this.m && this.scratch) this.m._free(this.scratch);
+      this.m = null;
+      this.scratch = 0;
+      this.lastResult = null;
+      return { released: true, sources_retained: this.sources.size };
     }
     async module() {
       if (this.m) return this.m;
@@ -180,15 +193,40 @@
     }
     async load(spec, task) {
       let source;
-      if (spec.kind === "local") {
+      if (spec.kind === "url") {
+        task.progress({ phase: "Reading FASTA URL" });
+        let file;
+        try {
+          file = await E.remoteFile(spec.url, task.signal);
+        } catch (error) {
+          throw Error(
+            "Cannot load FASTA URL. Check CORS/access permissions or download the file and open it locally. " +
+              error.message,
+          );
+        }
+        spec = { ...spec, kind: "local", file };
+      }
+      if (spec.kind === "saved") {
+        const lib = await E.Library.open(spec.storageOptions);
+        const meta = await lib.meta(spec.id);
+        E.assert(
+          meta?.status === "ready",
+          "Local genome is incomplete or missing",
+        );
+        source = new E.PreparedSource(lib, meta);
+      } else if (spec.kind === "local" && spec.persist) {
+        source = await E.prepareLocal(spec, task);
+      } else if (spec.kind === "local") {
         source = await new E.LocalSource(
           spec.file,
           spec.name,
           spec.assembly,
         ).init(task.signal, task.progress);
       } else source = await new E.CompactSource(spec).init(task.signal);
-      if (this.sources.has(source.id))
+      if (this.sources.has(source.id)) {
+        if (source.prepared) this.sources.set(source.id, source);
         return this.sources.get(source.id).descriptor();
+      }
       E.assert(
         this.sources.size < 6,
         "At most six datasets can be loaded; reload to release sources",
@@ -219,16 +257,18 @@
         remaining > 0,
         "Loaded annotation metadata reached 128 MiB; reload or reduce inputs",
       );
-      const result = await E.importAnnotations(
-        s,
-        files,
-        {
-          ...options,
-          annotationMiB: Math.min(options?.annotationMiB ?? 64, remaining),
-        },
-        task.signal,
-        task.progress,
-      );
+      const result = s.prepared
+        ? await E.importLocalAnnotations(s, files, options || {}, task)
+        : await E.importAnnotations(
+            s,
+            files,
+            {
+              ...options,
+              annotationMiB: Math.min(options?.annotationMiB ?? 64, remaining),
+            },
+            task.signal,
+            task.progress,
+          );
       for (const [id, r] of this.results)
         if (r.sourceId === s.id) {
           this.drop(id);
@@ -365,18 +405,33 @@
         core_commit: E.CORE_REV,
         core_variant: this.variant,
         source_id: source.id,
+        reference_source_id: source.localMeta?.referenceSourceId || source.id,
         source_fingerprint: source.fingerprint,
         reference_fingerprint: source.referenceFingerprint,
         assembly: source.assembly,
         source_name: source.name,
         source_file: source.file?.name || source.spec?.file?.name || null,
         source_kind: source.kind,
+        source_resources: {
+          original_file_bytes: source.file?.size ?? null,
+          prepared_local_bytes: source.localMeta?.bytes ?? null,
+          sequence_cache_bytes: source.cacheBytes ?? null,
+          source_metadata_estimated_bytes: source.residentBytes,
+          prepared_annotation_bytes:
+            source.localMeta?.files
+              .filter((f) => f.kind !== "sequence")
+              .reduce((n, f) => n + f.bytes, 0) ?? null,
+          cache_limit_bytes: 4 * 1048576,
+          wasm_heap_bytes: this.m?.HEAPU8.byteLength ?? 0,
+        },
         source_hashes: source.manifest?.source_hashes || source.annotationFiles,
         coordinate_system: "zero-based-half-open",
         analysis: type,
         context: JSON.parse(JSON.stringify(c)),
         ranges: ranges.map((r) => ({
           record: r.record.key,
+          reference_id: r.record.id,
+          reference_header: r.record.header || r.record.id,
           species: r.record.species,
           assembly: r.record.assembly,
           start: r.start,
@@ -628,7 +683,7 @@
             await E.tick();
             task.signal.throwIfAborted();
           }
-          const stats = session.finish();
+          const stats = session.finish(task.timings);
           result.matchTotal = String(
             BigInt(result.matchTotal) +
               BigInt(stats.matches_forward) +
@@ -690,7 +745,11 @@
         this.results.set(result.id, result);
         this.resultBytes += result.memory;
         this.lastResult = result.id;
-        return this.summary(result, false);
+        const beforeSummary = performance.now(),
+          summary = this.summary(result, false);
+        task.timings.result_summary_ms = performance.now() - beforeSummary;
+        task.timings.total_ms = performance.now() - task.started;
+        return summary;
       } catch (error) {
         session?.free();
         result.session?.free();

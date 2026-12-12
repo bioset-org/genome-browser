@@ -17,9 +17,24 @@
       >
       <div class="header-meta">
         <span id="engine-status">Core 0.1.0 · local computation</span
-        ><button id="source-toggle">Data sources</button>
+        ><button id="source-toggle">Data sources</button
+        ><button id="library-toggle">My genomes</button>
       </div>
     </header>
+    <section id="library-panel" class="source-panel" hidden>
+      <h1>My genomes</h1>
+      <p>
+        Local to this browser and device. This is not a cloud library. Browser
+        cleanup can remove data.
+      </p>
+      <button id="library-refresh">Refresh library</button
+      ><button id="request-persistence">Request persistent storage</button>
+      <p id="offline-status">
+        Offline application cache: checking availability.
+      </p>
+      <p id="library-info" role="status">Checking local storage…</p>
+      <div id="library-list" class="source-grid"></div>
+    </section>
     <section id="source-panel" class="source-panel">
       <h1>Start with a sequence, ask a genomic question</h1>
       <p>
@@ -62,7 +77,21 @@
             >Assembly identifier (optional)<input
               id="assembly"
               placeholder="User supplied" /></label
-          ><button id="load-fasta">Open local FASTA</button>
+          ><label>Organism (optional)<input id="organism" /></label
+          ><label class="check"
+            ><input id="save-genome" type="checkbox" /> Save prepared genome on
+            this device</label
+          >
+          <p id="storage-status">
+            Checking local storage; temporary streaming remains available.
+          </p>
+          <button id="load-fasta">Open local FASTA</button
+          ><label
+            >Direct FASTA / FASTA.gz URL<input
+              id="fasta-url"
+              type="url"
+              placeholder="https://…/genome.fa.gz" /></label
+          ><button id="load-fasta-url">Import FASTA URL</button>
           <p>Annotations are optional and can be added after loading.</p>
         </article>
         <article>
@@ -266,7 +295,7 @@ ALL</textarea
       <main id="content"></main>
     </div>
     <footer>
-      Preview 0.2.2 · Core 0.1.0 · Zero-based half-open coordinates · No
+      Preview 0.3.0 · Core 0.1.0 · Zero-based half-open coordinates · No
       sequence uploads · GC is a supplementary composition statistic
     </footer>
     <div id="part-download" role="dialog" hidden></div>

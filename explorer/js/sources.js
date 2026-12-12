@@ -7,8 +7,14 @@
   };
   E.fileStream = (file, hash, { metrics, progress, signal } = {}) => {
     const input = file.stream().getReader();
+    const gzip = file.isGzip ?? /\.gz$/i.test(file.name);
+    // A native decompressor can enqueue all output from one input write.
+    // Limit compressed writes even when Blob.stream() returns a large buffer.
+    const limit = gzip ? 4096 : 65536;
     let read = 0,
-      last = -Infinity;
+      last = -Infinity,
+      pending = null,
+      offset = 0;
     const abort = () => {
       input.cancel().catch(() => {});
     };
@@ -18,38 +24,51 @@
         async pull(controller) {
           try {
             signal?.throwIfAborted();
-            const before = performance.now();
-            const { value, done } = await input.read();
-            E.addTiming(
-              metrics,
-              "file_read_wait_ms",
-              performance.now() - before,
-            );
-            signal?.throwIfAborted();
-            if (done) {
-              signal?.removeEventListener("abort", abort);
-              controller.close();
-              return;
+            if (!pending) {
+              const before = performance.now(),
+                { value, done } = await input.read();
+              E.addTiming(
+                metrics,
+                "file_read_wait_ms",
+                performance.now() - before,
+              );
+              signal?.throwIfAborted();
+              if (done) {
+                signal?.removeEventListener("abort", abort);
+                controller.close();
+                return;
+              }
+              pending = value;
+              offset = 0;
+              read += value.length;
+              E.addTiming(metrics, "file_bytes_read", value.length);
+              if (metrics)
+                metrics.max_file_read_chunk_bytes = Math.max(
+                  metrics.max_file_read_chunk_bytes || 0,
+                  value.length,
+                );
+              if (hash) {
+                const at = performance.now();
+                hash.update(value);
+                E.addTiming(metrics, "fingerprint_ms", performance.now() - at);
+              }
+              if (performance.now() - last > 100) {
+                progress?.({
+                  phase: gzip
+                    ? "Reading file / decompressing (compressed input bytes)"
+                    : "Reading file (input bytes)",
+                  done: read,
+                  total: file.size,
+                  unit: "bytes",
+                });
+                last = performance.now();
+              }
             }
-            read += value.length;
-            E.addTiming(metrics, "file_bytes_read", value.length);
-            if (hash) {
-              const at = performance.now();
-              hash.update(value);
-              E.addTiming(metrics, "fingerprint_ms", performance.now() - at);
-            }
-            if (performance.now() - last > 100) {
-              progress?.({
-                phase: /\.gz$/i.test(file.name)
-                  ? "Reading file / decompressing (compressed input bytes)"
-                  : "Reading file (input bytes)",
-                done: read,
-                total: file.size,
-                unit: "bytes",
-              });
-              last = performance.now();
-            }
-            controller.enqueue(value);
+            const end = Math.min(pending.length, offset + limit),
+              piece = pending.subarray(offset, end);
+            offset = end;
+            controller.enqueue(piece);
+            if (offset === pending.length) pending = null;
           } catch (error) {
             signal?.removeEventListener("abort", abort);
             controller.error(error);
@@ -57,12 +76,13 @@
         },
         async cancel() {
           signal?.removeEventListener("abort", abort);
+          pending = null;
           await input.cancel();
         },
       },
       { highWaterMark: 0 },
     );
-    if (/\.gz$/i.test(file.name)) {
+    if (file.isGzip ?? /\.gz$/i.test(file.name)) {
       E.assert(
         globalThis.DecompressionStream,
         "FASTA.gz needs DecompressionStream support",
@@ -72,15 +92,24 @@
     }
     return stream;
   };
-  E.lines = async function* (file, signal, hash) {
-    const reader = E.fileStream(file, hash, { signal }).getReader(),
+  E.lines = async function* (file, signal, hash, options = {}) {
+    const reader = E.fileStream(file, hash, { signal, ...options }).getReader(),
       decoder = new TextDecoder();
     let tail = "";
     try {
       for (;;) {
         signal?.throwIfAborted();
+        const at = performance.now();
         const { value, done } = await reader.read();
+        E.addTiming(
+          options.metrics,
+          /\.gz$/i.test(file.name)
+            ? "decompression_pipeline_wait_ms"
+            : "sequence_read_wait_ms",
+          performance.now() - at,
+        );
         if (done) break;
+        E.addTiming(options.metrics, "decoded_bytes", value.length);
         tail += decoder.decode(value, { stream: true });
         E.assert(
           tail.length < 4 * 1048576,
@@ -142,7 +171,7 @@
         const { value, done } = await reader.read();
         E.addTiming(
           metrics,
-          /\.gz$/i.test(file.name)
+          (file.isGzip ?? /\.gz$/i.test(file.name))
             ? "decompression_pipeline_wait_ms"
             : "sequence_read_wait_ms",
           performance.now() - beforeRead,
@@ -155,12 +184,13 @@
             byte = offset + i;
           if (header !== null) {
             if (c === 10 || c === 13) {
-              const full = new TextDecoder()
-                  .decode(Uint8Array.from(header))
-                  .trim(),
+              const rawHeader = new TextDecoder().decode(
+                  Uint8Array.from(header),
+                ),
+                full = rawHeader.trim(),
                 id = full.split(/\s+/)[0];
               E.assert(id, "Empty FASTA identifier");
-              record = { id, header: full, byteStart: byte + 1 };
+              record = { id, header: rawHeader, byteStart: byte + 1 };
               position = 0;
               lastAnchor = -Infinity;
               header = null;
@@ -210,10 +240,11 @@
         offset += value.length;
       }
       if (header !== null) {
-        const full = new TextDecoder().decode(Uint8Array.from(header)).trim(),
+        const rawHeader = new TextDecoder().decode(Uint8Array.from(header)),
+          full = rawHeader.trim(),
           id = full.split(/\s+/)[0];
         E.assert(id, "Empty FASTA identifier");
-        record = { id, header: full, byteStart: offset };
+        record = { id, header: rawHeader, byteStart: offset };
         position = 0;
         yield* emit({ type: "record", ...record });
       }
@@ -295,7 +326,10 @@
           );
         }
         if (event.type === "data") {
-          if (/\.gz$/i.test(this.file.name))
+          if (
+            this.file.streamOnly ||
+            (this.file.isGzip ?? /\.gz$/i.test(this.file.name))
+          )
             this.remember("user|" + event.record, event.start, event.bytes);
           progress({
             phase: "Processing FASTA / identifying sequences",
@@ -353,7 +387,10 @@
       this.cacheBytes += bytes.length;
     }
     async *chunks(key, a, b, signal, operation = {}) {
-      if (/\.gz$/i.test(this.file.name)) {
+      if (
+        this.file.streamOnly ||
+        (this.file.isGzip ?? /\.gz$/i.test(this.file.name))
+      ) {
         const record = this.records.find((r) => r.key === key);
         E.assert(
           record && 0 <= a && a <= b && b <= record.length,
@@ -437,7 +474,10 @@
         "Invalid local record/range",
       );
       if (a === b) return;
-      if (/\.gz$/i.test(this.file.name)) {
+      if (
+        this.file.streamOnly ||
+        (this.file.isGzip ?? /\.gz$/i.test(this.file.name))
+      ) {
         for await (const e of E.scanFasta(this.file, {
           signal,
           metrics: operation.timings || this.diagnostics,
@@ -520,6 +560,19 @@
       }
       const cat = this.categories.get(id);
       E.assert(cat, "Annotation unavailable: " + id);
+      E.assert(
+        !cat.availableRanges?.[record] ||
+          E.complete(cat.availableRanges[record], a, b),
+        "Annotation unavailable outside declared sequence-region for " + record,
+      );
+      E.assert(
+        !cat.availableRecords || cat.availableRecords.includes(record),
+        "Annotation unavailable for " +
+          record +
+          " in category " +
+          id +
+          "; missing data is not zero coverage",
+      );
       return (cat.elements.get(record) || []).flatMap((e) => e.segments);
     }
     async objects(id, record, a, b) {
@@ -539,6 +592,19 @@
           }),
         );
       E.assert(cat, "Annotation unavailable: " + id);
+      E.assert(
+        !cat.availableRanges?.[record] ||
+          E.complete(cat.availableRanges[record], a, b),
+        "Annotation unavailable outside declared sequence-region for " + record,
+      );
+      E.assert(
+        !cat.availableRecords || cat.availableRecords.includes(record),
+        "Annotation unavailable for " +
+          record +
+          " in category " +
+          id +
+          "; missing data is not zero coverage",
+      );
       return (cat.elements.get(record) || []).filter(
         (e) => e.start < b && e.end > a,
       );

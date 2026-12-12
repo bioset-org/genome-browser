@@ -16,6 +16,58 @@ function taskFor(id) {
 }
 async function handle(method, args, task) {
   switch (method) {
+    case "releaseCore":
+      return service.releaseCore();
+    case "libraryList": {
+      const lib = await Explorer.Library.open(args);
+      await lib.clean();
+      return {
+        info: await lib.info(),
+        genomes: (await lib.catalog())
+          .filter((m) => m.status === "ready" && m.sourceId)
+          .map(
+            ({ files, annotationShards, annotationAttributeGroups, ...m }) => m,
+          ),
+      };
+    }
+    case "libraryDelete": {
+      const lib = await Explorer.Library.open();
+      const m = await lib.meta(args.id);
+      await lib.deleteGenome(args.id);
+      for (const [id, r] of service.results)
+        if (r.sourceId === m.sourceId) service.drop(id);
+      service.sources.delete(m.sourceId);
+      return true;
+    }
+    case "libraryVerify":
+      return (await Explorer.Library.open()).verify(
+        args.id,
+        task.signal,
+        task.progress,
+      );
+    case "libraryRename": {
+      const lib = await Explorer.Library.open();
+      return lib.atomic(async () => {
+        const m = await lib.meta(args.id);
+        Explorer.assert(
+          m?.status === "ready" && args.name?.trim(),
+          "Enter a dataset name",
+        );
+        m.name = args.name.trim();
+        await lib.save(m);
+        const s = service.sources.get(m.sourceId);
+        if (s) s.name = m.name;
+        return m;
+      });
+    }
+    case "libraryRemoveAnnotations": {
+      const lib = await Explorer.Library.open();
+      const m = await lib.removeAnnotations(args.id);
+      for (const [id, r] of service.results)
+        if (r.sourceId === m.sourceId) service.drop(id);
+      service.sources.delete(m.sourceId);
+      return m;
+    }
     case "rename": {
       const source = service.source(args.id);
       Explorer.assert(
@@ -25,6 +77,7 @@ async function handle(method, args, task) {
         "Dataset display name must contain 1–240 characters",
       );
       source.name = args.name.trim();
+      if (source.prepared) await source.persist();
       return source.descriptor();
     }
     case "load":

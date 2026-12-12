@@ -2,7 +2,7 @@
 "use strict";
 globalThis.Explorer = globalThis.Explorer || {};
 ((E) => {
-  E.VERSION = "0.2.2-preview";
+  E.VERSION = "0.3.0-preview";
   E.CORE = "0.1.0";
   E.CORE_REV = "b42e491c6ea5d5abb6420c0087ac6297c87610b4";
   // Match half-open histogram edges using their actual floating-point values.
@@ -24,7 +24,7 @@ globalThis.Explorer = globalThis.Explorer || {};
     JSON.stringify(x, (_, v) =>
       v && typeof v === "object" && !Array.isArray(v)
         ? Object.fromEntries(
-            Object.entries(v).sort(([a], [b]) => a.localeCompare(b)),
+            Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
           )
         : v,
     );

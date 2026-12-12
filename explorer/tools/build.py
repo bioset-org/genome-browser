@@ -9,10 +9,17 @@ for name,row in manifest['files'].items():
 parts=['var window=globalThis;']
 for file,name in [('scalar.js','KmeromicsScalar'),('simd.js','KmeromicsSIMD')]:parts.extend([(vendor/file).read_text(),f'globalThis.{name}=KmeromicsCore;'])
 parts.append((vendor/'adapter.js').read_text())
-for path in ['browser/js/profiles.js','browser/js/sequence.js','browser/js/catalog.js','browser/js/compact.js','browser/js/data.js','explorer/js/common.js','explorer/js/hash.js','explorer/js/sources.js','explorer/js/annotations.js','explorer/js/engine.js','explorer/js/advanced.js','explorer/js/export.js','explorer/js/views.js','explorer/js/worker.js']:
+for path in ['browser/js/profiles.js','browser/js/sequence.js','browser/js/catalog.js','browser/js/compact.js','browser/js/data.js','explorer/js/common.js','explorer/js/hash.js','explorer/js/sources.js','explorer/js/library.js','explorer/js/annotations.js','explorer/js/local-annotations.js','explorer/js/engine.js','explorer/js/advanced.js','explorer/js/export.js','explorer/js/views.js','explorer/js/worker.js']:
  p=root/path
  if p.exists():parts.append(p.read_text())
 (out/'worker-bundle.js').write_text('globalThis.ExplorerWorkerSource='+json.dumps('\n'.join(parts))+';\n')
 html=(root/'browser/index.html').read_text().replace('<head>','<head><base href="../../browser/">').replace('</body>','<script src="../explorer/js/map-bridge.js"></script></body>')
 (out/'map.html').write_text(html)
 print(out)
+
+assets=['index.html','service-worker.js','build/offline-assets.js']
+for directory in ['css','js','build']:
+ assets.extend(str(p.relative_to(app)) for p in (app/directory).rglob('*') if p.is_file() and p.name!='offline-assets.js')
+assets.extend('../'+str(p.relative_to(root)) for p in (root/'browser').rglob('*') if p.is_file())
+fingerprint=hashlib.sha256(''.join(hashlib.sha256((app/path).read_bytes()).hexdigest() for path in sorted(set(assets)) if path!='build/offline-assets.js').encode()).hexdigest()[:20]
+(out/'offline-assets.js').write_text('self.EXPLORER_BUILD='+json.dumps(fingerprint)+';self.EXPLORER_ASSETS='+json.dumps(sorted(set(assets)))+';\n')

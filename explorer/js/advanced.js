@@ -100,7 +100,7 @@
             await E.tick();
             task.signal.throwIfAborted();
           }
-          const stats = job.finish(),
+          const stats = job.finish(task.timings),
             values = words.map((code, i) => {
               const n = this.m.HEAPU64[job.countsPtr / 8 + i];
               return {
@@ -346,7 +346,12 @@
             : null,
       });
     }
+    this.lastComparisonTiming = {
+      ids: [...ids],
+      total_ms: performance.now() - task.started,
+    };
     return {
+      timings: this.lastComparisonTiming,
       ids,
       k,
       strand,
@@ -533,7 +538,15 @@
       E.assert(end - start <= 1000000, "Sequence export is limited to 1 Mb");
       let seq = "";
       for await (const block of source.chunks(r.key, start, end, task.signal))
-        seq += new TextDecoder().decode(block.bytes);
+        seq += block.bytes
+          ? new TextDecoder().decode(block.bytes)
+          : KmeromicsAdapter.withTwoBit(
+              await this.module(),
+              block,
+              4 * 1048576,
+              (p, n) =>
+                new TextDecoder().decode(this.m.HEAPU8.subarray(p, p + n)),
+            );
       return strand === "-" ? GenomeSequence.reverseComplement(seq) : seq;
     }
     if (method === "blocks") {
@@ -541,7 +554,9 @@
       E.assert(end - start <= 1000000, "Zoom below 1 Mb for detailed elements");
       const r = source.records.find((r) => r.id === ch),
         out = [];
-      for (const e of source.elements.values())
+      for await (const e of source.prepared
+        ? source.elementsForRange(r.key, start, end, task.signal)
+        : source.elements.values())
         if (e.record === r.key && e.start < end && e.end > start)
           for (const [s, t] of e.segments)
             if (s < end && t > start)
@@ -559,6 +574,7 @@
                 source_dataset: e.provenance,
                 pipeline_version: "user-import-1",
                 evidence: e.attributes,
+                localDetails: e.localDetails,
               });
       E.assert(
         out.length <= 20000,
@@ -566,11 +582,46 @@
       );
       return out;
     }
-    if (method === "metadata") return a[0];
+    if (method === "metadata") {
+      const block = a[0];
+      if (source.prepared && block.localDetails) {
+        const shard = source.localMeta.annotationShards.find(
+          (x) =>
+            x.path === block.localDetails.path &&
+            x.container === block.localDetails.container,
+        );
+        E.assert(shard, "Local annotation missing");
+        for await (const e of source.annotationObjects(
+          shard.category,
+          shard.record,
+          block.start,
+          block.end,
+          task.signal,
+          true,
+        ))
+          if (e.localDetails.index === block.localDetails.index)
+            return {
+              ...block,
+              evidence: e.attributes,
+              source_rows: e.sourceRows,
+              parents: e.parents,
+              member_ids: e.memberIds,
+            };
+      }
+      return block;
+    }
     if (method === "search") {
       const term = a[0],
         rows = [];
-      for (const e of source.elements.values())
+      const allElements = async function* () {
+        if (!source.prepared) {
+          yield* source.elements.values();
+          return;
+        }
+        for (const r of source.records)
+          yield* source.elementsForRange(r.key, 0, r.length, task.signal);
+      };
+      for await (const e of allElements())
         if ([e.id, e.scientificId, e.category, e.family].includes(term)) {
           rows.push({
             id: e.id,

@@ -78,6 +78,16 @@
   const source = () => S.sources.get(S.context?.sourceId),
     signature = (type) => E.signature(S.context, type),
     result = (type) => (S.context ? S.results.get(signature(type)) : null);
+  const displayRecord = (key) => {
+    const r = source()?.records.find((r) => r.key === key || r.id === key);
+    return r?.header || r?.id || String(key).replace(/^user\|/, "");
+  };
+  const storageBytes = (n) =>
+    n < 1024
+      ? n.toLocaleString("en-US") + " B"
+      : n < 1048576
+        ? (n / 1024).toFixed(1) + " KiB"
+        : (n / 1048576).toFixed(2) + " MiB";
   let operation = null;
   function inlineMessage(text, error = false) {
     const active = document.activeElement;
@@ -156,11 +166,17 @@
     else $("progress").removeAttribute("value");
     const text =
       (value.phase || "Processing") +
-      (value.record ? " · " + value.record : "") +
+      (value.record ? " · " + displayRecord(value.record) : "") +
       (known
         ? ` · ${((100 * value.done) / value.total).toFixed(1)}% · ${fmt(value.done)} / ${fmt(value.total)} ${value.unit || "bp"}`
         : "") +
-      (value.bases !== undefined ? ` · ${fmt(value.bases)} bp processed` : "");
+      (value.bases !== undefined
+        ? ` · ${fmt(value.bases)} bp processed`
+        : value.bytes !== undefined
+          ? ` · ${fmt(value.bytes)} bytes processed`
+          : value.records !== undefined
+            ? ` · ${fmt(value.records)} source records`
+            : "");
     status(text);
     operation.feedback.textContent = text;
   }
@@ -171,6 +187,10 @@
       "run",
       "elements",
       "comparison",
+      "libraryVerify",
+      "libraryDelete",
+      "libraryRemoveAnnotations",
+      "releaseCore",
     ].includes(method);
     if (foreground && operation && !operation.foreground) {
       client.cancel(operation.id);
@@ -216,7 +236,11 @@
           timings_origin: value?.cacheHit
             ? "original computation (reused result)"
             : "current operation",
-          timings: value?.metadata?.timings || value?.diagnostics || null,
+          timings:
+            value?.metadata?.timings ||
+            value?.timings ||
+            value?.diagnostics ||
+            null,
         };
         S.lastOperation = diagnostic;
         requestAnimationFrame(() => {
@@ -848,7 +872,7 @@
         body,
         [...(multiple ? ["Record"] : []), "Window", ...words, "Map"],
         rows.map((w) => [
-          ...(multiple ? [w.record] : []),
+          ...(multiple ? [displayRecord(w.record)] : []),
           `${fmt(w.start)}–${fmt(w.end)}`,
           ...w.rows.map((v) => (metric === "count" ? v.count : v[metric])),
           btn("Map", () => goMap(w.record, w.start, w.end)),
@@ -874,7 +898,7 @@
         ],
         rows.flatMap((w) =>
           w.rows.map((v) => [
-            w.record,
+            displayRecord(w.record),
             `${w.start}–${w.end}`,
             v.word,
             v.count,
@@ -916,7 +940,7 @@
       parent.append(body);
     }
     body.replaceChildren(
-      node("strong", `${record} · ${Math.floor(coordinate)} bp`),
+      node("strong", `${displayRecord(record)} · ${Math.floor(coordinate)} bp`),
     );
     for (const w of data.rows) {
       body.append(
@@ -1045,27 +1069,45 @@
       const chosen = d.records
         .filter((rec) => S.context.records.includes(rec.key))
         .slice(0, 40);
-      S.plots.push(
-        E.mountPlot(chart, {
-          title:
-            "Reference sequence lengths · " +
-            (d.records.length > 40 ? "selected sample" : "selected records"),
-          kind: "bars",
-          unit: "reference bp",
-          xLabel: "Sequence index",
-          series: [
-            {
-              label: "Reference length (not selected-mask length)",
-              points: chosen.map((rec, i) => ({
-                x: i,
-                end: i + 1,
-                y: rec.length,
-                label: rec.id,
-              })),
-            },
+      if (chosen.length === 1)
+        statCards(chart, [
+          [
+            displayRecord(chosen[0].key) +
+              " · reference length (" +
+              E.coordinateLabel(chosen[0].length) +
+              ")",
+            chosen[0].length,
           ],
-        }),
-      );
+        ]);
+      else {
+        const largest = Math.max(...chosen.map((r) => r.length), 0),
+          factor = largest >= 1e6 ? 1e6 : largest >= 1e3 ? 1e3 : 1,
+          unit = factor === 1e6 ? "Mb" : factor === 1e3 ? "kb" : "bp";
+        S.plots.push(
+          E.mountPlot(chart, {
+            title:
+              "Reference sequence lengths · " +
+              (S.context.records.length > 40
+                ? "first 40 selected records (display sample)"
+                : "selected records"),
+            kind: "bars",
+            unit: "reference " + unit,
+            xLabel: "Chromosomes / Sequences",
+            categoryLabels: chosen.map((r) => r.id),
+            series: [
+              {
+                label: "Reference length (not selected-mask length)",
+                points: chosen.map((rec, i) => ({
+                  x: i,
+                  end: i + 1,
+                  y: rec.length / factor,
+                  label: displayRecord(rec.key),
+                })),
+              },
+            ],
+          }),
+        );
+      }
     }
     if (S.page === "distribution" || S.page === "search") {
       const primary =
@@ -1086,29 +1128,38 @@
         if (r) {
           const chart = node("div", undefined, "plots-grid");
           root.querySelector(".cards")?.after(chart);
-          S.plots.push(
-            E.mountPlot(
-              chart,
-              {
-                title: "Matches by chromosome",
-                kind: "bars",
-                unit: "exact matches",
-                xLabel: "Sequence index",
-                series: [
-                  {
-                    label: "All matches",
-                    points: r.records.map((e, i) => ({
-                      x: i,
-                      end: i + 1,
-                      y: Number(e.match_count),
-                      label: e.record,
-                    })),
-                  },
-                ],
-              },
-              { metadata: viewMetadata(r) },
-            ),
-          );
+          if (r.records.length === 1)
+            statCards(chart, [
+              [
+                displayRecord(r.records[0].record) + " · matches",
+                r.records[0].match_count,
+              ],
+            ]);
+          else
+            S.plots.push(
+              E.mountPlot(
+                chart,
+                {
+                  title: "Matches by chromosome",
+                  kind: "bars",
+                  unit: "exact matches",
+                  xLabel: "Chromosomes / Sequences",
+                  categoryLabels: r.records.map((e) => displayRecord(e.record)),
+                  series: [
+                    {
+                      label: "All matches",
+                      points: r.records.map((e, i) => ({
+                        x: i,
+                        end: i + 1,
+                        y: Number(e.match_count),
+                        label: displayRecord(e.record),
+                      })),
+                    },
+                  ],
+                },
+                { metadata: viewMetadata(r) },
+              ),
+            );
           S.plots.push(
             E.mountPlot(
               chart,
@@ -1121,13 +1172,13 @@
                 minimum: -1.2,
                 maximum: 1.2,
                 series: r.records.map((record) => ({
-                  label: record.record + " · preview",
+                  label: displayRecord(record.record) + " · preview",
                   points: r.matches
                     .filter((m) => m.record === record.record)
                     .map((m) => ({
                       x: Number(m.start),
                       y: m.orientation,
-                      label: `${m.record} [${m.start}, ${m.end})`,
+                      label: `${displayRecord(m.record)} [${m.start}, ${m.end})`,
                       record: m.record,
                       start: Number(m.start),
                       end: Number(m.end),
@@ -1548,6 +1599,7 @@
       S.sources.set(d.id, d);
       S.specs.set(d.id, spec);
       S.context = S.contexts.get(d.id) || E.newContext(d);
+      S.context.sourceFingerprint = d.fingerprint;
       const first = d.records.find((r) => r.available?.length) || d.records[0];
       S.context.records = [first.key];
       if (
@@ -1576,11 +1628,13 @@
       S.revision++;
       $("research").hidden = false;
       $("source-panel").hidden = true;
+      $("library-panel").hidden = true;
       S.page = "overview";
       syncControls();
       render();
       window.scrollTo({ top: 0 });
       status(`${d.name} loaded · sequence content is lazy/streamed; no upload`);
+      return d;
     } catch (e) {
       if (!e.cancelled && e.name !== "AbortError") {
         const detail =
@@ -1638,7 +1692,7 @@
         check,
         node(
           "span",
-          `${r.species} · ${r.id} · ${fmt(r.length)} bp${r.analysisScope === "not analyzed" ? " · annotation not analyzed" : ""}`,
+          `${r.species} · ${r.header || r.id} · ${fmt(r.length)} bp${r.analysisScope === "not analyzed" ? " · annotation not analyzed" : ""}`,
         ),
       );
       list.append(l);
@@ -1799,6 +1853,39 @@
       map: mapPage,
     }[S.page];
     page?.();
+    if (S.page === "comparison" && S.comparison?.timings)
+      $("content")
+        .querySelector(".page-head")
+        ?.append(
+          node(
+            "small",
+            "Comparison time: " +
+              (S.comparison.timings.total_ms / 1000).toFixed(2) +
+              " s",
+            "analysis-time",
+          ),
+        );
+    const completed = result(
+      {
+        statistics: "spectrum",
+        overview: "overview",
+        distribution: "distribution",
+        search: "search",
+        elements: "elements",
+      }[S.page],
+    );
+    if (completed?.metadata?.timings)
+      $("content")
+        .querySelector(".page-head")
+        ?.append(
+          node(
+            "small",
+            "Calculation time: " +
+              (completed.metadata.timings.total_ms / 1000).toFixed(2) +
+              " s · original completed analysis",
+            "analysis-time",
+          ),
+        );
     modernize();
     if (S.lastOperation && S.lastOperation.dom_render_ms === undefined)
       S.lastOperation.dom_render_ms = performance.now() - renderStarted;
@@ -1891,7 +1978,7 @@
           "Ambiguous",
         ],
         r.records.map((e) => [
-          e.record,
+          displayRecord(e.record),
           e.stats.length,
           e.stats.selected,
           ...e.stats.bases,
@@ -1942,6 +2029,22 @@
       files.multiple = true;
       files.accept = ".gtf,.gff,.gff3,.bed,.out,.gz";
       files.id = "annotation-files";
+      const release = node("input");
+      release.type = "checkbox";
+      release.checked = true;
+      release.id = "release-before-annotation";
+      const releaseLabel = node(
+        "label",
+        "Release cached calculations before import (reduces memory)",
+      );
+      releaseLabel.prepend(release);
+      ann.append(
+        releaseLabel,
+        node(
+          "small",
+          "This clears cached results and comparison populations, retaining genomes, annotations and exported files.",
+        ),
+      );
       const alias = node("textarea");
       alias.placeholder = 'Optional aliases JSON: {"chr1":"FASTA_record_id"}';
       alias.id = "annotation-aliases";
@@ -1971,11 +2074,21 @@
               const options = {
                 bedCategory: category.value || "intervals",
                 aliases: alias.value.trim() ? JSON.parse(alias.value) : {},
-                annotationMiB: 64,
+                annotationMiB: Math.min(
+                  128,
+                  Math.max(16, S.context.memoryMiB - 32),
+                ),
               };
+              const pendingFiles = [...files.files];
+              if (release.checked) {
+                await request("releaseCore", {});
+                S.results.clear();
+                S.populations = [];
+                render();
+              }
               const response = await request("annotate", {
                 sourceId: d.id,
-                files: [...files.files],
+                files: pendingFiles,
                 options,
               });
               S.sources.set(d.id, response.source);
@@ -2394,7 +2507,7 @@
         const model = {
           coordinate: true,
           title:
-            group.record +
+            displayRecord(group.record) +
             (S.context.module.distribution.scale === "independent"
               ? " · independent y scale"
               : ""),
@@ -2553,7 +2666,7 @@
       p,
       ["Record", "Start", "End", "Orientation", "Map"],
       r.matches.map((v) => [
-        v.record,
+        displayRecord(v.record),
         v.start,
         v.end,
         v.orientation === 0
@@ -2781,7 +2894,7 @@
         page.rows.flatMap((e) =>
           e.rows.map((v) => [
             e.id,
-            e.record,
+            displayRecord(e.record),
             `[${e.start},${e.end})`,
             e.analyzed_length,
             v.word,
@@ -3113,6 +3226,192 @@
       S.mapTarget = d.target;
     }
   });
+
+  async function refreshLibrary() {
+    $("library-info").textContent = "Reading local catalog…";
+    try {
+      const value = await client.call("libraryList");
+      S.libraryAvailable = true;
+      $("save-genome").disabled = false;
+      if (S.libraryDefault === undefined) {
+        if (!S.context && !S.currentTask) $("save-genome").checked = true;
+        S.libraryDefault = true;
+      }
+      $("storage-status").textContent =
+        "Local storage available (" +
+        value.info.backend +
+        "). Uncheck to analyze temporarily.";
+      $("library-info").textContent =
+        `${value.info.backend} · Library ${storageBytes(value.info.logical_bytes)} · Origin usage ${value.info.usage === null ? "unknown" : (value.info.usage / 1048576).toFixed(1) + " MiB"} · Quota ${value.info.quota === null ? "unknown" : (value.info.quota / 1048576).toFixed(1) + " MiB"}`;
+      $("library-list").replaceChildren();
+      for (const m of value.genomes) {
+        const row = node("article");
+        row.append(
+          node("h2", m.name),
+          node("p", `${m.organism || "Organism unspecified"} · ${m.assembly}`),
+          node(
+            "p",
+            `${m.records.length} sequences · ${m.totalLength.toLocaleString("en-US")} bp · ${storageBytes(m.bytes)} · ${m.importedAt}`,
+          ),
+          node(
+            "p",
+            `Annotations: ${m.annotationFiles?.length || 0} files · Genes: ${m.categories?.some((c) => c.id === "gene") ? "provided" : "not provided"} · Repeats: ${m.categories?.some((c) => c.id === "repeatmasker") ? "provided" : "not provided"}`,
+          ),
+        );
+        const action = async (fn) => {
+          try {
+            const outcome = await fn();
+            await refreshLibrary();
+            if (typeof outcome === "string")
+              $("library-info").textContent += " · " + outcome;
+          } catch (e) {
+            fail(e);
+            $("library-info").textContent = e.message;
+          }
+        };
+        row.append(
+          btn("Open", () => load({ kind: "saved", id: m.id })),
+          btn("Rename", () => {
+            const name = prompt("Dataset display name", m.name);
+            if (name !== null)
+              action(async () => {
+                const renamed = await client.call("libraryRename", {
+                  id: m.id,
+                  name,
+                });
+                const d = S.sources.get(renamed.sourceId);
+                if (d) d.name = renamed.name;
+                if (S.context) {
+                  syncControls();
+                  render();
+                }
+              });
+          }),
+          btn("Add annotations", async () => {
+            const loaded = await load({ kind: "saved", id: m.id });
+            if (!loaded) return;
+            const target = $("content").querySelector(
+              'details[data-disclosure="Optional gene and repeat annotation"]',
+            );
+            if (target) {
+              target.open = true;
+              target.scrollIntoView({ block: "start" });
+            }
+          }),
+          btn("Check integrity", () =>
+            action(async () => {
+              const r = await request("libraryVerify", { id: m.id });
+              status(`Integrity verified: ${r.files} files`);
+              return `Integrity verified: ${r.files} files`;
+            }),
+          ),
+          btn("Remove annotations", () => {
+            if (
+              confirm(
+                "Remove this genome's annotations? Sequence data will be retained.",
+              )
+            )
+              action(async () => {
+                await request("libraryRemoveAnnotations", { id: m.id });
+                S.results.clear();
+                S.populations = [];
+                if (S.context?.sourceId === m.sourceId) {
+                  S.context.expression = "ALL";
+                  S.context.sourceFingerprint = m.referenceFingerprint;
+                  await load({ kind: "saved", id: m.id });
+                  status("Annotations removed; structural mask reset to ALL.");
+                }
+              });
+          }),
+          btn("Delete genome", () => {
+            if (
+              confirm(
+                "Delete this local genome and its annotations? Your original source files are not changed.",
+              )
+            )
+              action(async () => {
+                await request("libraryDelete", { id: m.id });
+                S.sources.delete(m.sourceId);
+                S.results.clear();
+                S.populations = [];
+                if (S.context?.sourceId === m.sourceId) {
+                  S.context = null;
+                  $("research").hidden = true;
+                  $("source-panel").hidden = false;
+                }
+              });
+          }),
+        );
+        $("library-list").append(row);
+      }
+      if (!value.genomes.length)
+        $("library-list").append(
+          node(
+            "p",
+            "No saved genomes. Import a FASTA with local saving enabled.",
+          ),
+        );
+    } catch (e) {
+      S.libraryAvailable = false;
+      $("save-genome").checked = false;
+      $("save-genome").disabled = true;
+      $("storage-status").textContent =
+        "Persistent storage unavailable. Temporary streaming mode is active.";
+      $("library-info").textContent = e.message;
+    }
+  }
+  $("library-toggle").onclick = () => {
+    $("library-panel").hidden = !$("library-panel").hidden;
+    if (!$("library-panel").hidden) {
+      refreshLibrary();
+      $("library-panel").scrollIntoView();
+    }
+  };
+  $("library-refresh").onclick = refreshLibrary;
+  $("request-persistence").onclick = async () => {
+    try {
+      const granted = await navigator.storage?.persist?.();
+      $("library-info").textContent = granted
+        ? "Persistent storage granted. Keep backups: browser/device cleanup can still remove data."
+        : "Persistent storage was not granted. Local data can be evicted; keep original files.";
+    } catch (e) {
+      fail(e);
+    }
+  };
+  $("load-fasta-url").onclick = () => {
+    try {
+      const value = $("fasta-url").value.trim();
+      E.assert(value, "Enter a direct FASTA URL");
+      const url = new URL(value);
+      E.assert(/^https?:$/.test(url.protocol), "Use an HTTP/HTTPS FASTA URL");
+      load({
+        kind: "url",
+        url: url.href,
+        persist: $("save-genome").checked,
+        name: $("local-name").value,
+        assembly: $("assembly").value,
+        organism: $("organism").value,
+      });
+    } catch (e) {
+      fail(e);
+    }
+  };
+  refreshLibrary();
+  if (location.protocol !== "file:" && navigator.serviceWorker) {
+    navigator.serviceWorker
+      .register("service-worker.js", { updateViaCache: "none" })
+      .then(() => navigator.serviceWorker.ready)
+      .then(() => {
+        $("offline-status").textContent =
+          "Offline application cache ready. Only application assets are cached.";
+      })
+      .catch(() => {
+        $("offline-status").textContent =
+          "Offline app caching unavailable. Keep the standalone ZIP for offline use.";
+      });
+  } else
+    $("offline-status").textContent =
+      "Standalone file mode: application assets are local. Storage availability depends on the browser.";
   $("source-toggle").onclick = () =>
     ($("source-panel").hidden = !$("source-panel").hidden);
   $("load-fasta").onclick = () => {
@@ -3123,6 +3422,8 @@
       file,
       name: $("local-name").value,
       assembly: $("assembly").value,
+      organism: $("organism").value,
+      persist: $("save-genome").checked,
     });
   };
   $("load-text").onclick = () => {
