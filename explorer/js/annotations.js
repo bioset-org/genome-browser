@@ -119,6 +119,7 @@
   ) => {
     const descriptors = [],
       all = [];
+    let parsedEstimate = 0;
     let memory = 0,
       currentRecords = new Set(),
       currentRanges = new Map();
@@ -141,7 +142,11 @@
       currentRecords.add(r.key);
       return r;
     };
-    function emit(e) {
+    async function emit(e) {
+      if (options.emitObject) {
+        await options.emitObject(e);
+        return;
+      }
       memory += 384 + JSON.stringify(e).length * 2;
       E.assert(
         memory < (options.annotationMiB ?? 64) * 1048576,
@@ -522,6 +527,7 @@
             }
         }
       }
+      parsedEstimate = Math.max(parsedEstimate, memory);
       const objects = new Map();
       const inputEmpty = fileRows.length === 0;
       models.clear();
@@ -590,9 +596,10 @@
       }
       fileRows.length = 0;
       memory = 0; // Intermediate and final model estimates are distinct stages.
-      for (const object of objects.values()) {
+      for (const [key, object] of objects) {
         object.segments = E.union(object.segments);
-        emit(object);
+        await emit(object);
+        objects.delete(key);
       }
       if (format === "bed" && inputEmpty)
         descriptors.at(-1).emptyCategory = bedCategory;
@@ -688,6 +695,7 @@
       }),
     );
     return {
+      estimated_parsed_workspace_bytes: parsedEstimate,
       files: descriptors,
       warnings,
       elements: all.length,

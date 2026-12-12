@@ -91,7 +91,7 @@
         peakCombined = 0;
       const stagedSizes = new Map();
       const save = async (path, data, kind, extra = {}) => {
-        task.signal.throwIfAborted();
+        if (kind !== "annotation_issues") task.signal.throwIfAborted();
         const bytes = await compressed(data),
           row = {
             path,
@@ -109,8 +109,10 @@
         peakCombined = Math.max(peakCombined, stageBytes + stored);
         return row;
       };
+      const quality = new E.AnnotationReport(source, options.mode, save);
       try {
         for (let fi = 0; fi < files.length; fi++) {
+          quality.currentFile = { index: fi, name: files[fi].name };
           const file = files[fi],
             format = file.name
               .replace(/\.gz$/i, "")
@@ -123,7 +125,8 @@
             declaredScope = new Set(),
             declaredRanges = new Map(),
             hash = new E.SHA256(),
-            records = new Map(source.records.map((r) => [r.id, r]));
+            records = new Map(source.records.map((r) => [r.id, r])),
+            circular = new Set();
           let lines = 0,
             decoded = 0,
             embedded = false,
@@ -131,51 +134,8 @@
           // Batches live on disk, so arbitrarily interleaved chromosome order is safe.
           let buffers = new Map(),
             bufferBytes = 0,
-            ordinal = 0,
-            referenceBatch = [];
-          const txDone = (tx) =>
-            new Promise((resolve, reject) => {
-              tx.oncomplete = resolve;
-              tx.onabort = () =>
-                reject(
-                  tx.error ||
-                    Error(
-                      "Conflicting annotation identifiers across sequences",
-                    ),
-                );
-              tx.onerror = () => reject(tx.error);
-            });
+            ordinal = 0;
           const flush = async () => {
-            if (referenceBatch.length) {
-              const seen = new Map();
-              for (const e of referenceBatch) {
-                const p = seen.get(e.id);
-                E.assert(
-                  !p || (p.record === e.record && p.strand === e.strand),
-                  "Conflicting annotation identifiers across sequences",
-                );
-                seen.set(e.id, e);
-              }
-              const tx = lib.db.transaction("files", "readwrite"),
-                finished = txDone(tx),
-                store = tx.objectStore("files");
-              for (const entry of referenceBatch) {
-                const key =
-                    id + "/refs/" + fi + "/" + encodeURIComponent(entry.id),
-                  q = store.get(key);
-                q.onsuccess = () => {
-                  if (
-                    q.result &&
-                    (q.result.record !== entry.record ||
-                      q.result.strand !== entry.strand)
-                  )
-                    tx.abort();
-                  else store.put(entry, key);
-                };
-              }
-              await finished;
-              referenceBatch = [];
-            }
             for (const [key, list] of buffers) {
               const path = `stage/${fi}-${ordinal++}.txt`;
               const size = await lib.put(id, path, list.join("\n") + "\n");
@@ -200,13 +160,39 @@
               const [, name, start, end] = line.trim().split(/\s+/);
               const rid = (options.aliases || {})[name] || name,
                 r = records.get(rid);
-              E.assert(
-                r &&
+              if (
+                !(
+                  r &&
+                  Number.isSafeInteger(Number(start)) &&
+                  Number.isSafeInteger(Number(end)) &&
                   Number(start) >= 1 &&
                   Number(end) <= r.length &&
-                  Number(start) <= Number(end),
-                "Invalid GFF3 sequence-region declaration",
-              );
+                  Number(start) <= Number(end)
+                )
+              ) {
+                await quality.issue({
+                  code: "INVALID_SEQUENCE_REGION",
+                  message: "Invalid sequence-region declaration",
+                  line: lines,
+                  reference: name,
+                  category: "unknown",
+                  raw_record: line,
+                  severity: "error",
+                  decision: "scope marked unknown",
+                  impact: "Annotation completeness cannot be established",
+                });
+                quality.summary.directive_errors =
+                  (quality.summary.directive_errors || 0) + 1;
+                quality.unknown({
+                  record: r?.key || null,
+                  categories: ["unknown"],
+                  spans: null,
+                  reason: "Invalid source scope declaration",
+                });
+                if (options.mode === "strict")
+                  throw Error("INVALID_SEQUENCE_REGION at line " + lines);
+                continue;
+              }
               declaredScope.add(r.key);
               declaredRanges.set(
                 r.key,
@@ -229,39 +215,49 @@
               continue;
             const columns =
               format === "out" ? line.trim().split(/\s+/) : line.split("\t");
-            if (
-              format === "out" &&
-              (!/^\d+$/.test(columns[0]) || columns.length < 14)
-            )
-              continue;
+            if (format === "out" && !/^\d+$/.test(columns[0])) continue;
             features++;
             const original = columns[format === "out" ? 4 : 0],
               key = (options.aliases || {})[original] || original;
-            E.assert(
-              records.has(key),
-              "Annotation sequence identifier is absent from FASTA: " +
-                original,
-            );
-            if (["gff", "gff3", "gtf"].includes(format)) {
-              const attrs =
-                  format === "gtf"
-                    ? E.gtfAttributes(columns[8])
-                    : E.gffAttributes(columns[8]),
-                feature = columns[2].toLowerCase(),
-                featureId =
-                  attrs.ID ||
-                  (feature === "gene"
-                    ? attrs.gene_id
-                    : ["transcript", "mrna"].includes(feature)
-                      ? attrs.transcript_id
-                      : null);
-              if (featureId)
-                referenceBatch.push({
-                  id: featureId,
-                  record: key,
-                  strand: columns[6],
-                });
+            quality.summary.read_records++;
+            if (!records.has(key)) {
+              const row = E.inspectAnnotation(
+                line,
+                lines,
+                E.annotationFormat(file.name),
+                records,
+                options,
+              );
+              await quality.issue({
+                code: "UNKNOWN_REFERENCE",
+                message: "Reference identifier is absent from FASTA",
+                severity: "error",
+                decision: "quarantined",
+                impact: "Category completeness is unknown",
+                ...row,
+                identifier: row?.rawId,
+                raw_record: line,
+              });
+              quality.summary.excluded_records++;
+              quality.summary.problematic_records++;
+              quality.unknown({
+                record: null,
+                categories: [row?.category || "unknown"],
+                spans: null,
+                reason: "Unmapped reference in annotation source",
+              });
+              if (options.mode === "strict")
+                throw Error(
+                  "UNKNOWN_REFERENCE at line " + lines + ": " + original,
+                );
+              continue;
             }
+            if (
+              ["gff", "gff3"].includes(format) &&
+              columns[2] === "region" &&
+              /(?:^|;)Is_circular=true(?:;|$)/.test(columns[8])
+            )
+              circular.add(key);
             if (!buffers.has(key)) buffers.set(key, []);
             buffers.get(key).push("#@original-line=" + lines + "\n" + line);
             bufferBytes += line.length * 2;
@@ -277,6 +273,8 @@
           }
           await flush();
           const sha = hash.digest();
+          quality.currentFile.sha256 = sha;
+          quality.summary.files.push({ ...quality.currentFile });
           E.assert(
             ![...source.annotationFiles, ...descriptors].some(
               (x) => x.sha256 === sha,
@@ -334,96 +332,26 @@
               attrBatch = [];
               attrBytes = 0;
             };
-            const reduceStarted = performance.now();
-            const result = await E.importAnnotations(
-              temp,
-              [staged],
-              {
-                ...options,
-                annotationMiB: Math.min(128, options.annotationMiB || 128),
-                attributeStore: async (attrs, columns) => {
-                  const size = columns.reduce((n, s) => n + s.length * 2, 0);
-                  if (attrBatch.length && attrBytes + size > 512 * 1024)
-                    await flushAttrs();
-                  const ref = { file: attrIndex, row: attrBatch.length };
-                  attrBatch.push(columns);
-                  attrBytes += size;
-                  if (attrBatch.length >= 256 || attrBytes >= 512 * 1024)
-                    await flushAttrs();
-                  return {
-                    ...Object.fromEntries(
-                      Object.entries(attrs)
-                        .filter(([k]) =>
-                          ["ID", "Parent", "gene_id", "transcript_id"].includes(
-                            k,
-                          ),
-                        )
-                        .map(([k, v]) => [k, decoder.decode(utf8.encode(v))]),
-                    ),
-                    localAttribute: ref,
-                  };
-                },
-                staged: true,
-              },
-              task.signal,
-              task.progress,
-            );
-            E.addTiming(
-              timings,
-              "annotation_reduce_ms",
-              performance.now() - reduceStarted,
-            );
-            await flushAttrs();
-            const links = [];
-            for (const e of temp.elements.values())
-              for (const parent of e.parents || [])
-                links.push({ parent, record: recordId, strand: e.strand });
-            for (let at = 0; at < links.length; at += 512) {
-              task.signal.throwIfAborted();
-              const batch = links.slice(at, at + 512),
-                tx = lib.db.transaction("files"),
-                store = tx.objectStore("files");
-              await Promise.all(
-                batch.map(
-                  (link) =>
-                    new Promise((resolve, reject) => {
-                      const q = store.get(
-                        id +
-                          "/refs/" +
-                          fi +
-                          "/" +
-                          encodeURIComponent(link.parent),
-                      );
-                      q.onerror = () => reject(q.error);
-                      q.onsuccess = () => {
-                        const p = q.result;
-                        if (
-                          p &&
-                          (p.record !== link.record || p.strand !== link.strand)
-                        )
-                          reject(
-                            Error(
-                              "Cross-record/strand parent relation: " +
-                                link.parent,
-                            ),
-                          );
-                        else resolve();
-                      };
-                    }),
+            const attributeStore = async (attrs, columns) => {
+              const size = columns.reduce((n, s) => n + s.length * 2, 0);
+              if (attrBatch.length && attrBytes + size > 512 * 1024)
+                await flushAttrs();
+              const ref = { file: attrIndex, row: attrBatch.length };
+              attrBatch.push(columns);
+              attrBytes += size;
+              if (attrBatch.length >= 256 || attrBytes >= 512 * 1024)
+                await flushAttrs();
+              return {
+                ...Object.fromEntries(
+                  Object.entries(attrs)
+                    .filter(([k]) =>
+                      ["ID", "Parent", "gene_id", "transcript_id"].includes(k),
+                    )
+                    .map(([k, v]) => [k, decoder.decode(utf8.encode(v))]),
                 ),
-              );
-            }
-            peakEstimate = Math.max(peakEstimate, result.residentBytes);
-            fileObjects += result.elements;
-            for (const c of temp.categories.values()) {
-              const { elements, ...info } = c;
-              fileCategoryIds.add(c.id);
-              categories.set(c.id, {
-                ...info,
-                availableRecords: categories.get(c.id)?.availableRecords || [],
-                availableRanges: categories.get(c.id)?.availableRanges || {},
-              });
-            }
+                localAttribute: ref,
+              };
+            };
             let group = [],
               batch = 0;
             const persistGroup = async () => {
@@ -476,17 +404,214 @@
               shards.push(core);
               group = [];
             };
-            // A primary object is written once; family/TE selectors are aliases at query time.
-            for (const category of new Set(
-              [...temp.elements.values()].map((e) => e.category),
-            )) {
-              for (const e of [...temp.elements.values()]
-                .filter((e) => e.category === category)
-                .sort((a, b) => a.start - b.start || a.end - b.end)) {
-                group.push(e);
-                if (group.length === 512) await persistGroup();
+            const objectGroups = new Map();
+            let objectCount = 0;
+            const emitObject = async (e) => {
+              objectCount++;
+              const memberships = [e.category];
+              if (e.category === "repeatmasker") {
+                if (
+                  ["DNA", "LINE", "SINE", "LTR", "RC", "Retroposon"].includes(
+                    e.repeatClass,
+                  )
+                )
+                  memberships.push("te");
+                if (e.family)
+                  memberships.push(
+                    "family:" + e.id.split(":")[0] + ":" + e.family,
+                  );
               }
+              for (const category of memberships)
+                if (!temp.categories.has(category))
+                  temp.categories.set(category, {
+                    id: category,
+                    label: category,
+                    kind: "annotation",
+                  });
+              if (e.category === "gene" && !temp.categories.has("intergenic"))
+                temp.categories.set("intergenic", {
+                  id: "intergenic",
+                  label: "Intergenic (annotation-defined)",
+                  kind: "derived",
+                });
+              if (!objectGroups.has(e.category))
+                objectGroups.set(e.category, []);
+              const rows = objectGroups.get(e.category);
+              rows.push(e);
+              if (rows.length >= 512) {
+                group = rows;
+                await persistGroup();
+                objectGroups.set(e.category, []);
+              }
+            };
+            const graph = new E.AnnotationGraph(records, options);
+            const stagedRows = async function* (light = true) {
+              let ordinal = 0;
+              for await (const line of E.lines(staged, task.signal)) {
+                if (line.startsWith("#@original-line=")) {
+                  ordinal = Number(line.slice(16)) - 1;
+                  continue;
+                }
+                ordinal++;
+                const row = E.inspectAnnotation(
+                  line,
+                  ordinal,
+                  E.annotationFormat(file.name),
+                  records,
+                  { ...options, circular, light },
+                );
+                if (row) yield { row, raw: line };
+              }
+            };
+            for await (const { row } of stagedRows(false)) {
+              graph.add(row);
+              if (graph.rows.length % 2000 === 0) {
+                task.progress({
+                  phase: "Validating annotation identities",
+                  record: recordId,
+                  lines: graph.rows.length,
+                  issues: quality.summary.issue_entries,
+                });
+                await E.tick();
+              }
+            }
+            graph.finish();
+            for (const item of graph.unknown) quality.unknown(item);
+            for await (const { row, raw } of stagedRows()) {
+              for (const issue of graph.decisions.get(row.line) || [])
+                await quality.issue({ ...issue, raw_record: raw });
+              if (graph.skip.has(row.line) && !graph.normalized.has(row.line)) {
+                quality.summary.excluded_records++;
+                quality.summary.problematic_records++;
+                if (
+                  (graph.decisions.get(row.line) || []).some(
+                    (e) => e.code === "DEPENDENT_ELEMENT",
+                  )
+                )
+                  quality.summary.affected_dependent_records++;
+              } else if (!graph.skip.has(row.line))
+                quality.summary.accepted_records++;
+              if (graph.normalized.has(row.line))
+                quality.summary.normalized_records++;
+            }
+            if (
+              options.mode === "strict" &&
+              [...graph.nodes.values()].some((n) => n.bad)
+            ) {
+              const first = [...graph.decisions.values()]
+                .flat()
+                .find((e) => e.severity === "error");
+              throw Error(
+                first.code +
+                  " at line " +
+                  first.line +
+                  " (" +
+                  first.reference +
+                  ", " +
+                  first.identifier +
+                  "): " +
+                  first.message,
+              );
+            }
+            const clean = {
+              ...staged,
+              stream() {
+                const iterator = stagedRows();
+                return new ReadableStream({
+                  async pull(controller) {
+                    for (;;) {
+                      const { value, done } = await iterator.next();
+                      if (done) {
+                        graph.rows.length = 0;
+                        graph.nodes.clear();
+                        graph.byLine.clear();
+                        graph.duplicates.clear();
+                        graph.decisions.clear();
+                        controller.close();
+                        return;
+                      }
+                      if (
+                        graph.skip.has(value.row.line) ||
+                        graph.special.has(value.row.line)
+                      )
+                        continue;
+                      controller.enqueue(
+                        utf8.encode(
+                          "#@original-line=" +
+                            value.row.line +
+                            "\n" +
+                            value.raw +
+                            "\n",
+                        ),
+                      );
+                      return;
+                    }
+                  },
+                  cancel() {
+                    return iterator.return();
+                  },
+                });
+              },
+            };
+            const reduceStarted = performance.now();
+            const result = await E.importAnnotations(
+              temp,
+              [clean],
+              {
+                ...options,
+                annotationMiB: Math.min(128, options.annotationMiB || 128),
+                attributeStore,
+                emitObject,
+                staged: true,
+              },
+              task.signal,
+              task.progress,
+            );
+            for await (const { row, raw } of stagedRows())
+              if (graph.special.has(row.line) && !graph.skip.has(row.line)) {
+                const cols = raw.split("\t"),
+                  attrs = await attributeStore(
+                    format === "gtf"
+                      ? E.gtfAttributes(cols[8])
+                      : E.gffAttributes(cols[8]),
+                    cols,
+                  );
+                E.addSpecialObject(
+                  temp,
+                  row,
+                  attrs,
+                  sha.slice(0, 16),
+                  file.name,
+                );
+              }
+            for (const e of temp.elements.values()) await emitObject(e);
+            temp.elements.clear();
+            for (const rows of objectGroups.values()) {
+              group = rows;
               await persistGroup();
+            }
+            objectGroups.clear();
+            result.elements = objectCount;
+            quality.summary.formed_objects += result.elements;
+            E.addTiming(
+              timings,
+              "annotation_reduce_ms",
+              performance.now() - reduceStarted,
+            );
+            await flushAttrs();
+            peakEstimate = Math.max(
+              peakEstimate,
+              result.estimated_parsed_workspace_bytes || result.residentBytes,
+            );
+            fileObjects += result.elements;
+            for (const c of temp.categories.values()) {
+              const { elements, ...info } = c;
+              fileCategoryIds.add(c.id);
+              categories.set(c.id, {
+                ...info,
+                availableRecords: categories.get(c.id)?.availableRecords || [],
+                availableRanges: categories.get(c.id)?.availableRanges || {},
+              });
             }
             attributeGroups[
               `${id}-${fi}-${source.records.findIndex((r) => r.id === recordId)}`
@@ -569,20 +694,12 @@
             },
           });
         }
-        {
-          const tx = lib.db.transaction("files", "readwrite"),
-            finished = new Promise((resolve, reject) => {
-              tx.oncomplete = resolve;
-              tx.onerror = () => reject(tx.error);
-            });
-          tx.objectStore("files").delete(
-            IDBKeyRange.bound(id + "/refs/", id + "/refs/\uffff"),
-          );
-          await finished;
-        }
         task.signal.throwIfAborted();
         task.progress({ phase: "Saving annotation catalog" });
         const next = structuredClone(source.localMeta);
+        const report = await quality.finalize();
+        report.published = true;
+        next.annotationReports = [...(next.annotationReports || []), report];
         next.files.push(...generated);
         next.annotationShards = [...(next.annotationShards || []), ...shards];
         next.annotationAttributeGroups = {
@@ -610,21 +727,81 @@
         source.residentBytes = JSON.stringify(next).length * 2;
         return {
           files: descriptors,
-          warnings: [],
+          quality: report,
+          warnings: quality.preview,
           elements: descriptors.reduce((n, d) => n + d.objects, 0),
           residentBytes: source.residentBytes,
           estimated_chromosome_workspace_bytes: peakEstimate,
+          workspace_estimate_scope:
+            "Parsed reducer rows only; excludes QA graph, object overhead, browser/native buffers and other tabs; not measured RSS",
           stored_bytes: stored,
           peak_staged_text_bytes: peakStage,
           peak_simultaneous_logical_payload_bytes: peakCombined,
           timings: { ...timings, total_ms: performance.now() - started },
         };
       } catch (error) {
-        await lib.remove(id);
-        if (error.name === "QuotaExceededError")
-          throw Error(
-            "Annotation storage quota exceeded; incomplete annotation was removed and genome retained.",
+        if (error.name === "AbortError" && !task.signal.aborted) {
+          const failure = Error(
+            "Annotation storage/read operation aborted: " + error.message,
           );
+          failure.name = "AnnotationStorageError";
+          error = failure;
+        }
+        const report = await quality
+          .finalize(task.signal.aborted ? "Import cancelled" : "Import failed")
+          .catch(() => ({
+            ...quality.summary,
+            status: task.signal.aborted ? "Import cancelled" : "Import failed",
+          }));
+        error.annotationQuality = {
+          ...report,
+          pages: undefined,
+          preview: quality.preview,
+        };
+        // Failure journals are separate payloads: accepted annotation and its fingerprint stay unchanged.
+        let journal;
+        try {
+          journal = {
+            id: "q_" + crypto.randomUUID().replaceAll("-", ""),
+            status: "staging",
+            backend: lib.backend,
+            owner: source.localId,
+          };
+          await lib.save(journal);
+          const pages = [];
+          for (const page of report.pages || []) {
+            const bytes = new Uint8Array(
+              await (await lib.get(id, page.path)).arrayBuffer(),
+            );
+            await lib.put(journal.id, page.path, bytes);
+            pages.push({ ...page, container: journal.id });
+          }
+          report.pages = pages;
+          const owner = structuredClone(source.localMeta);
+          owner.annotationReports = [
+            ...(owner.annotationReports || []),
+            report,
+          ];
+          owner.files.push(...pages);
+          owner.bytes += pages.reduce((n, p) => n + p.bytes, 0);
+          journal.status = "payload";
+          await lib.save(journal);
+          await lib.save(owner);
+          source.localMeta = owner;
+        } catch (journalError) {
+          if (journal) await lib.remove(journal.id).catch(() => {});
+          error.annotationQuality.journal_error = journalError.message;
+        }
+        await lib.remove(id);
+        if (error.name === "QuotaExceededError") {
+          const failure = Error(
+            "Annotation storage quota exceeded; incomplete annotation was removed and previous annotation retained. " +
+              error.message,
+          );
+          failure.name = error.name;
+          failure.annotationQuality = error.annotationQuality;
+          throw failure;
+        }
         throw error;
       }
     });

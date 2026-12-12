@@ -39,6 +39,7 @@
               Object.assign(Error(data.error.message), {
                 name: data.error.name,
                 cancelled: data.error.cancelled,
+                annotationQuality: data.error.annotationQuality,
               }),
             )
           : q.resolve(data.value);

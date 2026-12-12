@@ -56,6 +56,69 @@
         pending = "";
       }
     };
+    if (kind === "annotation-quality") {
+      const source = this.source(args.sourceId),
+        report = (
+          source.localMeta?.annotationReports ||
+          source.annotationReports ||
+          []
+        ).find((r) => r.id === args.reportId);
+      E.assert(report, "Annotation quality report not found");
+      const { pages, ...summary } = report,
+        fields = [
+          "code",
+          "message",
+          "severity",
+          "identifier",
+          "category",
+          "reference",
+          "start",
+          "end",
+          "strand",
+          "parents",
+          "line",
+          "raw_record",
+          "decision",
+          "impact",
+        ];
+      metadata = {
+        ...initialMetadata,
+        source_fingerprint: source.fingerprint,
+        reference_fingerprint: source.referenceFingerprint,
+        assembly: source.assembly,
+        coordinates:
+          "zero-based half-open; raw_record preserves original format",
+        report: summary,
+      };
+      if (format === "json")
+        await write('{"metadata":' + JSON.stringify(metadata) + ',"issues":[');
+      else
+        await write(
+          "# metadata=" +
+            JSON.stringify(metadata) +
+            "\n" +
+            fields.join("\t") +
+            "\n",
+        );
+      for (const page of pages) {
+        const entries =
+          page.rows ||
+          E.annotationDictUnpack(await E.annotationRead(source, page));
+        for (const entry of entries) {
+          if (format === "json")
+            await write((rows ? "," : "") + JSON.stringify(entry));
+          else
+            await write(
+              fields.map((k) => escape(entry[k], "\t")).join("\t") + "\n",
+            );
+          rows++;
+        }
+        await E.tick();
+      }
+      if (format === "json") await write("]}");
+      if (pending) await send(pending);
+      return { rows, bytes, metadata };
+    }
     if (format === "fasta") {
       const c = args.context || r.metadata.context,
         source = this.source(c.sourceId),

@@ -109,6 +109,58 @@
     $("status").style.color = error ? "#944128" : "";
     if (error) inlineMessage(text, true);
   }
+  const leavingWarning = (event) => {
+    if (operation) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  };
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("a[href]");
+    if (
+      !operation ||
+      !link ||
+      link.download ||
+      link.target === "_blank" ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    const url = new URL(link.href, location.href);
+    if (
+      url.origin === location.origin &&
+      url.pathname === location.pathname &&
+      url.search === location.search &&
+      url.hash
+    )
+      return;
+    event.preventDefault();
+    const dialog = document.createElement("dialog"),
+      message = node(
+        "p",
+        "An operation is currently in progress. Leaving this page may interrupt processing.",
+      );
+    dialog.append(
+      message,
+      btn("Stay on page", () => {
+        dialog.close();
+        dialog.remove();
+      }),
+      btn("Leave page", () => {
+        dialog.close();
+        dialog.remove();
+        window.removeEventListener("beforeunload", leavingWarning);
+        location.assign(url.href);
+      }),
+    );
+    dialog.addEventListener("cancel", () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
+  });
   function beginOperation(id, label, foreground = true) {
     const feedback = inlineMessage(label);
     const button = foreground
@@ -122,6 +174,7 @@
       foreground,
     };
     S.currentTask = id;
+    window.addEventListener("beforeunload", leavingWarning);
     if (button) button.disabled = true;
     $("cancel").hidden = false;
     $("cancel").disabled = false;
@@ -149,6 +202,7 @@
         : error.message
       : "Operation completed.";
     operation = null;
+    window.removeEventListener("beforeunload", leavingWarning);
     S.currentTask = null;
     $("cancel").hidden = true;
     $("cancel").disabled = true;
@@ -827,6 +881,15 @@
         "p",
         "Frequency uses eligible selected starts; source contribution uses eligible starts before the structural mask. O/E uses the selected canonical composition under the iid model. NA is undefined. Separate-strand charts show the forward array; reverse counts remain available in the table and full export.",
       ),
+      ...(r.masks?.some((m) => m.partial)
+        ? [
+            node(
+              "p",
+              "Partial structural result. Unknown annotation positions are excluded from selected intervals and eligible-source denominators; ALL reference analysis is unaffected.",
+              "warning",
+            ),
+          ]
+        : []),
       node("pre", JSON.stringify({ stats: r.pooled, masks: r.masks }, null, 2)),
     );
   }
@@ -1811,6 +1874,15 @@
       ["Intervals", total.intervals],
       ["Eligible starts", starts],
     ]);
+    const unknown = r.masks.reduce((n, m) => n + (m.unknown_length || 0), 0);
+    if (unknown)
+      target.append(
+        node(
+          "p",
+          `${fmt(unknown)} bp with unknown annotation membership excluded. This structural result is partial; no unknown positions are treated as negative membership.`,
+          "warning",
+        ),
+      );
     const detail = disclosure("Per-record selection metrics", target);
     detail.append(node("pre", JSON.stringify(r.masks, null, 2)));
   }
@@ -2029,6 +2101,19 @@
       files.multiple = true;
       files.accept = ".gtf,.gff,.gff3,.bed,.out,.gz";
       files.id = "annotation-files";
+      const mode = node("select");
+      mode.id = "annotation-mode";
+      for (const [value, label] of [
+        ["resilient", "Resilient — isolate local issues"],
+        ["strict", "Strict — stop on structural contradictions"],
+      ]) {
+        const option = node("option", label);
+        option.value = value;
+        mode.append(option);
+      }
+      const modeLabel = node("label", "Import mode");
+      modeLabel.append(mode);
+      ann.append(modeLabel);
       const release = node("input");
       release.type = "checkbox";
       release.checked = true;
@@ -2072,6 +2157,7 @@
                 "Choose annotation files before importing",
               );
               const options = {
+                mode: mode.value,
                 bedCategory: category.value || "intervals",
                 aliases: alias.value.trim() ? JSON.parse(alias.value) : {},
                 annotationMiB: Math.min(
@@ -2101,15 +2187,133 @@
               syncControls();
               render();
               status(
-                `Imported ${fmt(response.elements)} annotation objects; previous results for this source invalidated`,
+                `${response.quality?.status || "Import completed"} · ${fmt(response.elements)} objects · ${fmt(response.quality?.excluded_records || 0)} excluded source records`,
               );
             } catch (e) {
+              if (e.annotationQuality) {
+                try {
+                  S.sources.set(
+                    d.id,
+                    await client.call("source", { id: d.id }),
+                  );
+                  render();
+                } catch (refreshError) {
+                  console.warn(refreshError);
+                }
+              }
               fail(e);
             }
           },
           "primary",
         ),
       );
+    }
+    for (const report of d.annotationReports || []) {
+      const quality = node("details"),
+        summary = node(
+          "summary",
+          report.status +
+            " · " +
+            fmt(report.read_records) +
+            " source records · " +
+            fmt(report.issue_entries) +
+            " issues",
+        );
+      quality.append(summary);
+      quality.append(
+        node(
+          "p",
+          `${fmt(report.accepted_records)} accepted records; ${fmt(report.formed_objects)} objects; ${fmt(report.normalized_records)} normalized records; ${fmt(report.excluded_records)} excluded records; ${fmt(report.affected_dependent_records)} dependent records. ${(report.duration_ms / 1000).toFixed(1)} s.`,
+        ),
+      );
+      if (report.partial)
+        quality.append(
+          node(
+            "p",
+            "Partial annotation: unknown structural membership is excluded from masks and eligible-start denominators. Unmasked reference analysis remains available.",
+            "warning",
+          ),
+        );
+      const filter = controls([]),
+        code = node("input"),
+        reference = node("input"),
+        category = node("input"),
+        body = node("div");
+      code.placeholder = "Issue code";
+      reference.placeholder = "Reference ID";
+      category.placeholder = "Category";
+      let offset = 0;
+      const show = async () => {
+        try {
+          const page = await request("annotationIssues", {
+            sourceId: d.id,
+            reportId: report.id,
+            offset,
+            limit: 25,
+            code: code.value,
+            reference: reference.value,
+            category: category.value,
+          });
+          body.replaceChildren(
+            node(
+              "p",
+              `${offset + 1}–${Math.min(offset + 25, page.total)} of ${fmt(page.total)} issues`,
+            ),
+          );
+          table(
+            body,
+            ["Code", "Reference", "Category", "ID", "Line", "Decision"],
+            page.rows.map((e) => [
+              e.code,
+              e.reference,
+              e.category,
+              e.identifier,
+              e.line,
+              e.decision,
+            ]),
+          );
+          for (const entry of page.rows) {
+            const item = node("details");
+            item.append(
+              node("summary", `${entry.code} · line ${entry.line}`),
+              node("pre", JSON.stringify(entry, null, 2)),
+            );
+            body.append(item);
+          }
+        } catch (e) {
+          fail(e);
+        }
+      };
+      filter.append(
+        code,
+        reference,
+        category,
+        btn("View issues", () => {
+          offset = 0;
+          show();
+        }),
+        btn("Previous", () => {
+          offset = Math.max(0, offset - 25);
+          show();
+        }),
+        btn("Next", () => {
+          offset += 25;
+          show();
+        }),
+      );
+      quality.append(filter, body);
+      for (const format of ["tsv", "json"])
+        quality.append(
+          btn("Export full report " + format.toUpperCase(), () =>
+            exportResult({
+              kind: "annotation-quality",
+              sourceId: d.id,
+              reportId: report.id,
+              format,
+            }),
+          ),
+        );
+      ann.append(quality);
     }
     table(
       ann,

@@ -144,3 +144,12 @@ python explorer/tools/build.py
 Core changes require a separate agreed branch in the research repository.
 All further modules should share context, source adapters, normalized masks,
 Worker cancellation and metadata contracts rather than implement new counters.
+
+## 0.3.1 resilient annotations
+
+Default Resilient/optional Strict import, persistent quality journals and three-valued
+structural masks preserve usable data without treating unknown annotations as absent.
+Existing 0.3.0 local reference genomes reopen without FASTA reimport. See
+[the report](../docs/kmeromics-explorer-0.3.1.md),
+[Android checklist](../docs/android-test-0.3.1.md) and
+[owner-run update/rollback](../docs/explorer-update-0.3.1.md).

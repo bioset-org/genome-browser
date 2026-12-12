@@ -1,0 +1,653 @@
+{
+  "application": "Kmeromics Explorer",
+  "version": "0.3.1-preview",
+  "baseline": "bdfcdcf50a917219302f582d5b4448ad8c5dd5f0",
+  "environment": "Cloud Linux Chromium; not a physical Android measurement",
+  "core_commit": "b42e491c6ea5d5abb6420c0087ac6297c87610b4",
+  "real_ath": {
+    "assembly": "GCF_000001735.4_TAIR10.1",
+    "original_inputs_checked": true,
+    "source_files": {
+      "ath.fna.gz": {
+        "bytes": 37482399,
+        "sha256": "a182f3c71662973dc636cacd7722588c9bbe3c8ea6ce62b1bae7dac940545d47"
+      },
+      "ath.gff.gz": {
+        "bytes": 22213077,
+        "sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f"
+      }
+    },
+    "feature_records": 710747,
+    "quality": {
+      "version": 1,
+      "mode": "resilient",
+      "status": "Partial annotation imported",
+      "read_records": 710747,
+      "accepted_records": 710729,
+      "formed_objects": 492416,
+      "normalized_records": 55,
+      "problematic_records": 18,
+      "excluded_records": 18,
+      "affected_dependent_records": 17,
+      "issue_entries": 73,
+      "by_reference": {
+        "NC_037304.1": 55,
+        "NC_000932.1": 18
+      },
+      "by_category": {
+        "gene": 12,
+        "transcript": 5,
+        "exon": 34,
+        "cds": 21,
+        "ncrna": 1
+      },
+      "unknown": [
+        {
+          "record": "user|NC_037304.1",
+          "category": "gene",
+          "spans": null,
+          "reasons": [
+            "Quarantined source record",
+            "Unresolved connected feature group; derived membership is incomplete"
+          ]
+        },
+        {
+          "record": "user|NC_037304.1",
+          "category": "exon",
+          "spans": null,
+          "reasons": [
+            "Quarantined source record",
+            "Unresolved connected feature group; derived membership is incomplete"
+          ]
+        },
+        {
+          "record": "user|NC_037304.1",
+          "category": "transcript",
+          "spans": null,
+          "reasons": [
+            "Quarantined source record",
+            "Unresolved connected feature group; derived membership is incomplete"
+          ]
+        },
+        {
+          "record": "user|NC_037304.1",
+          "category": "cds",
+          "spans": null,
+          "reasons": [
+            "Quarantined source record",
+            "Unresolved connected feature group; derived membership is incomplete"
+          ]
+        },
+        {
+          "record": "user|NC_037304.1",
+          "category": "intron",
+          "spans": null,
+          "reasons": [
+            "Unresolved connected feature group; derived membership is incomplete",
+            "No unsupported inference between discontinuous parts"
+          ]
+        },
+        {
+          "record": "user|NC_037304.1",
+          "category": "utr",
+          "spans": null,
+          "reasons": [
+            "Unresolved connected feature group; derived membership is incomplete",
+            "No unsupported inference between discontinuous parts"
+          ]
+        },
+        {
+          "record": "user|NC_037304.1",
+          "category": "five_prime_utr",
+          "spans": null,
+          "reasons": [
+            "Unresolved connected feature group; derived membership is incomplete",
+            "No unsupported inference between discontinuous parts"
+          ]
+        },
+        {
+          "record": "user|NC_037304.1",
+          "category": "three_prime_utr",
+          "spans": null,
+          "reasons": [
+            "Unresolved connected feature group; derived membership is incomplete",
+            "No unsupported inference between discontinuous parts"
+          ]
+        },
+        {
+          "record": "user|NC_000932.1",
+          "category": "intron",
+          "spans": [
+            [
+              69610,
+              140650
+            ]
+          ],
+          "reasons": [
+            "No unsupported inference between discontinuous parts"
+          ]
+        },
+        {
+          "record": "user|NC_000932.1",
+          "category": "utr",
+          "spans": [
+            [
+              69610,
+              140650
+            ]
+          ],
+          "reasons": [
+            "No unsupported inference between discontinuous parts"
+          ]
+        },
+        {
+          "record": "user|NC_000932.1",
+          "category": "five_prime_utr",
+          "spans": [
+            [
+              69610,
+              140650
+            ]
+          ],
+          "reasons": [
+            "No unsupported inference between discontinuous parts"
+          ]
+        },
+        {
+          "record": "user|NC_000932.1",
+          "category": "three_prime_utr",
+          "spans": [
+            [
+              69610,
+              140650
+            ]
+          ],
+          "reasons": [
+            "No unsupported inference between discontinuous parts"
+          ]
+        }
+      ],
+      "files": [
+        {
+          "name": "ath.gff.gz",
+          "format": "gff3",
+          "sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f",
+          "bytes": 22213077,
+          "decoded_bytes": 456064451,
+          "lines": 710768,
+          "feature_records": 710747,
+          "scope_records": [
+            "user|NC_003070.9",
+            "user|NC_003071.7",
+            "user|NC_003074.8",
+            "user|NC_003075.7",
+            "user|NC_003076.8",
+            "user|NC_037304.1",
+            "user|NC_000932.1"
+          ],
+          "scope_ranges": {
+            "user|NC_003070.9": [
+              [
+                0,
+                30427671
+              ]
+            ],
+            "user|NC_003071.7": [
+              [
+                0,
+                19698289
+              ]
+            ],
+            "user|NC_003074.8": [
+              [
+                0,
+                23459830
+              ]
+            ],
+            "user|NC_003075.7": [
+              [
+                0,
+                18585056
+              ]
+            ],
+            "user|NC_003076.8": [
+              [
+                0,
+                26975502
+              ]
+            ],
+            "user|NC_037304.1": [
+              [
+                0,
+                367808
+              ]
+            ],
+            "user|NC_000932.1": [
+              [
+                0,
+                154478
+              ]
+            ]
+          },
+          "objects": 492416,
+          "import_options": {
+            "aliases": {},
+            "bedCategory": "intervals",
+            "coordinate_policy": "GFF/GTF/RepeatMasker 1-based inclusive to zero-based half-open; BED unchanged",
+            "identity_policy_version": 1
+          }
+        }
+      ],
+      "started_at": "2026-12-12T15:10:35.773Z",
+      "published": true,
+      "identifier_policy": "Source + reference + original ID; original identifiers are never renamed",
+      "duration_ms": 204902.80000000075,
+      "partial": true
+    },
+    "annotation_payload_bytes": 51841897,
+    "decoded_gff_bytes": 456064451,
+    "peak_staged_text_logical_bytes": 472299569,
+    "peak_simultaneous_staging_output_logical_bytes": 485782348,
+    "annotation_timings": {
+      "gzip_scans": 1,
+      "file_read_wait_ms": 19.900000005960464,
+      "file_bytes_read": 22213077,
+      "max_file_read_chunk_bytes": 2097152,
+      "fingerprint_ms": 472.9999999962747,
+      "decompression_pipeline_wait_ms": 666.5999998524785,
+      "decoded_bytes": 456064451,
+      "annotation_reduce_ms": 119173.90000000224,
+      "total_ms": 204927.1000000015
+    },
+    "initial_fasta_import_ms": 21819.5,
+    "total_import_and_first_masked_check_ms": 230386.1000000015,
+    "reopened_controls": [
+      {
+        "k": 4,
+        "stats": {
+          "start": null,
+          "end": null,
+          "length": "119668634",
+          "selected": "119668634",
+          "canonical": "119482427",
+          "ambiguous": "186207",
+          "source_canonical": "119482427",
+          "source_ambiguous": "186207",
+          "bases": [
+            "38223268",
+            "21551308",
+            "21529260",
+            "38178591"
+          ],
+          "source_starts": "119481560",
+          "selected_starts": "119481560",
+          "matches_forward": "0",
+          "matches_reverse": "0",
+          "source_query_starts": "0",
+          "selected_query_starts": "0"
+        },
+        "census": {
+          "possible": 256,
+          "present": 256,
+          "absent": 0,
+          "selected_bp": "119668634",
+          "eligible_starts": "119481560"
+        },
+        "timings": {
+          "prepare_ms": 0.3999999947845936,
+          "mask_ms": 0.19999999925494194,
+          "compute_ms": 2071.700000077486,
+          "total_ms": 6519.199999999255,
+          "local_block_read_ms": 4202.799999862909,
+          "wasm_feed_ms": 1797.4999999888241,
+          "wasm_input_prepare_ms": 272.20000007376075,
+          "wasm_finish_ms": 0.09999999776482582,
+          "result_summary_ms": 0.10000000149011612
+        }
+      },
+      {
+        "k": 8,
+        "stats": {
+          "start": null,
+          "end": null,
+          "length": "119668634",
+          "selected": "119668634",
+          "canonical": "119482427",
+          "ambiguous": "186207",
+          "source_canonical": "119482427",
+          "source_ambiguous": "186207",
+          "bases": [
+            "38223268",
+            "21551308",
+            "21529260",
+            "38178591"
+          ],
+          "source_starts": "119480714",
+          "selected_starts": "119480714",
+          "matches_forward": "0",
+          "matches_reverse": "0",
+          "source_query_starts": "0",
+          "selected_query_starts": "0"
+        },
+        "census": {
+          "possible": 65536,
+          "present": 65536,
+          "absent": 0,
+          "selected_bp": "119668634",
+          "eligible_starts": "119480714"
+        },
+        "timings": {
+          "prepare_ms": 0.3999999985098839,
+          "mask_ms": 0,
+          "compute_ms": 2434.099999975413,
+          "total_ms": 7786.60000000149,
+          "local_block_read_ms": 5025.099999949336,
+          "wasm_feed_ms": 2136.099999912083,
+          "wasm_input_prepare_ms": 293.70000006631017,
+          "wasm_finish_ms": 0,
+          "result_summary_ms": 0.10000000149011612
+        }
+      },
+      {
+        "k": 10,
+        "stats": {
+          "start": null,
+          "end": null,
+          "length": "119668634",
+          "selected": "119668634",
+          "canonical": "119482427",
+          "ambiguous": "186207",
+          "source_canonical": "119482427",
+          "source_ambiguous": "186207",
+          "bases": [
+            "38223268",
+            "21551308",
+            "21529260",
+            "38178591"
+          ],
+          "source_starts": "119480311",
+          "selected_starts": "119480311",
+          "matches_forward": "0",
+          "matches_reverse": "0",
+          "source_query_starts": "0",
+          "selected_query_starts": "0"
+        },
+        "census": {
+          "possible": 1048576,
+          "present": 1047943,
+          "absent": 633,
+          "selected_bp": "119668634",
+          "eligible_starts": "119480311"
+        },
+        "timings": {
+          "prepare_ms": 8.300000000745058,
+          "mask_ms": 0,
+          "compute_ms": 3822.5999999828637,
+          "total_ms": 8028.5,
+          "local_block_read_ms": 3367.3000000678003,
+          "wasm_feed_ms": 3567.8999999649823,
+          "wasm_input_prepare_ms": 252.100000012666,
+          "wasm_finish_ms": 0,
+          "result_summary_ms": 0.10000000149011612
+        }
+      },
+      {
+        "k": 12,
+        "stats": {
+          "start": null,
+          "end": null,
+          "length": "119668634",
+          "selected": "119668634",
+          "canonical": "119482427",
+          "ambiguous": "186207",
+          "source_canonical": "119482427",
+          "source_ambiguous": "186207",
+          "bases": [
+            "38223268",
+            "21551308",
+            "21529260",
+            "38178591"
+          ],
+          "source_starts": "119479919",
+          "selected_starts": "119479919",
+          "matches_forward": "0",
+          "matches_reverse": "0",
+          "source_query_starts": "0",
+          "selected_query_starts": "0"
+        },
+        "census": {
+          "possible": 16777216,
+          "present": 14279992,
+          "absent": 2497224,
+          "selected_bp": "119668634",
+          "eligible_starts": "119479919"
+        },
+        "timings": {
+          "prepare_ms": 377.40000000596046,
+          "mask_ms": 0,
+          "compute_ms": 11042.600000061095,
+          "total_ms": 27999.199999999255,
+          "local_block_read_ms": 3360.799999989569,
+          "wasm_feed_ms": 10794.700000051409,
+          "wasm_input_prepare_ms": 244.00000002235174,
+          "wasm_finish_ms": 0.10000000149011612,
+          "result_summary_ms": 0.30000000074505806
+        }
+      }
+    ],
+    "nuclear_gene_checks": [
+      {
+        "record": "user|NC_003070.9",
+        "masks": [
+          {
+            "source_length": 30427671,
+            "selected_length": 19548563,
+            "coverage_percent": 64.24600489468945,
+            "continuous_intervals": 7967,
+            "annotation_available": true,
+            "partial": false,
+            "unknown_length": 0,
+            "unknown_intervals": [],
+            "denominator_policy": "Unknown positions excluded from structural membership and eligible-source denominators",
+            "expression": "\"gene\"",
+            "record": "user|NC_003070.9",
+            "eligible_starts": "19524524",
+            "eligibility_k": 4,
+            "query_eligible_starts": null
+          }
+        ],
+        "selected_starts": "19524524"
+      },
+      {
+        "record": "user|NC_003071.7",
+        "masks": [
+          {
+            "source_length": 19698289,
+            "selected_length": 12236764,
+            "coverage_percent": 62.120948677319134,
+            "continuous_intervals": 5289,
+            "annotation_available": true,
+            "partial": false,
+            "unknown_length": 0,
+            "unknown_intervals": [],
+            "denominator_policy": "Unknown positions excluded from structural membership and eligible-source denominators",
+            "expression": "\"gene\"",
+            "record": "user|NC_003071.7",
+            "eligible_starts": "12220863",
+            "eligibility_k": 4,
+            "query_eligible_starts": null
+          }
+        ],
+        "selected_starts": "12220863"
+      },
+      {
+        "record": "user|NC_003074.8",
+        "masks": [
+          {
+            "source_length": 23459830,
+            "selected_length": 15276513,
+            "coverage_percent": 65.11774808257348,
+            "continuous_intervals": 6385,
+            "annotation_available": true,
+            "partial": false,
+            "unknown_length": 0,
+            "unknown_intervals": [],
+            "denominator_policy": "Unknown positions excluded from structural membership and eligible-source denominators",
+            "expression": "\"gene\"",
+            "record": "user|NC_003074.8",
+            "eligible_starts": "15257239",
+            "eligibility_k": 4,
+            "query_eligible_starts": null
+          }
+        ],
+        "selected_starts": "15257239"
+      },
+      {
+        "record": "user|NC_003075.7",
+        "masks": [
+          {
+            "source_length": 18585056,
+            "selected_length": 11877930,
+            "coverage_percent": 63.91118756919538,
+            "continuous_intervals": 4886,
+            "annotation_available": true,
+            "partial": false,
+            "unknown_length": 0,
+            "unknown_intervals": [],
+            "denominator_policy": "Unknown positions excluded from structural membership and eligible-source denominators",
+            "expression": "\"gene\"",
+            "record": "user|NC_003075.7",
+            "eligible_starts": "11863272",
+            "eligibility_k": 4,
+            "query_eligible_starts": null
+          }
+        ],
+        "selected_starts": "11863272"
+      },
+      {
+        "record": "user|NC_003076.8",
+        "masks": [
+          {
+            "source_length": 26975502,
+            "selected_length": 17443386,
+            "coverage_percent": 64.66380495903283,
+            "continuous_intervals": 7088,
+            "annotation_available": true,
+            "partial": false,
+            "unknown_length": 0,
+            "unknown_intervals": [],
+            "denominator_policy": "Unknown positions excluded from structural membership and eligible-source denominators",
+            "expression": "\"gene\"",
+            "record": "user|NC_003076.8",
+            "eligible_starts": "17421768",
+            "eligibility_k": 4,
+            "query_eligible_starts": null
+          }
+        ],
+        "selected_starts": "17421768"
+      }
+    ],
+    "reopened_integrity": {
+      "files": 6744,
+      "bytes": 87800802,
+      "passed": true
+    },
+    "reference_fingerprint": "a182f3c71662973dc636cacd7722588c9bbe3c8ea6ce62b1bae7dac940545d47",
+    "annotation_fingerprint": "77b4008ef2dfe89bdb3d06c141894b1ca40d2637ee2f39ced397497972208f42",
+    "memory_measurement": {
+      "import_peak_rss_bytes": null,
+      "note": "No reliable total browser/renderer/Worker RSS peak was collected. Reported residentBytes is serialized catalog estimate, not RSS. Parsed QA/reducer estimates are not total RAM."
+    },
+    "measurement_scope_note": "Full original annotation importer completed before final diagnostic source-attribution/estimate-label additions and GTF-only validation refinements; these do not alter ATH accepted/quarantined coordinates. Final targeted tests rerun. Reopened controls use the retained real package."
+  },
+  "automated_tests": {
+    "explorer_python": {
+      "tests": 18,
+      "passed": 18,
+      "seconds": 117.349
+    },
+    "final_targeted_python": {
+      "tests": 8,
+      "passed": 8,
+      "seconds": 23.038
+    },
+    "independent_core_oracle_cases": 144,
+    "node_suites": [
+      {
+        "test": "foundation",
+        "returncode": 0,
+        "stdout": "Foundation: hashes, masks, admission, FASTA checkpoints and annotation identities passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "engine",
+        "returncode": 0,
+        "stdout": "Engine: real pinned WASM, pooled records, masks, denominators, windows, search and cache passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "advanced",
+        "returncode": 0,
+        "stdout": "Advanced: annotation identity, overlapping unions, multipart CDS, comparison and backpressured exports passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "views",
+        "returncode": 0,
+        "stdout": "Views: immutable counts, complete censuses/ranks, histogram mass, canonical universe, absent/NA distinction, cached redraw and exact overlapping-window inspection passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "worker",
+        "returncode": 0,
+        "stdout": "Worker: cancellation after progress, clean rerun, scalar/SIMD parity and memory refusal passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "source_feedback",
+        "returncode": 0,
+        "stdout": "Source feedback: stage reporting, exact gzip cache ranges, 4 MiB bound, malformed files and blocked-read cancellation passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "local_codec",
+        "returncode": 0,
+        "stdout": "Local codec: 24 exact C-decoded ranges preserve IUPAC, case, padding and coordinates\n",
+        "stderr": ""
+      },
+      {
+        "test": "resource_ui",
+        "returncode": 0,
+        "stdout": "Resource/UI: absent words excluded only from Top, full spectrum retained, Core reclaimed and reinitialized without losing sources\n",
+        "stderr": ""
+      },
+      {
+        "test": "annotation_quality",
+        "returncode": 0,
+        "stdout": "Annotation QA: 20 format/truth fixtures; resilient/strict, original IDs, partial masks, WASM denominators, windows, ALL bypass and paged diagnostics passed\n",
+        "stderr": ""
+      }
+    ],
+    "annotation_format_and_truth_fixtures": 22,
+    "genome_browser_regression": {
+      "tests": 46,
+      "passed": 46,
+      "seconds": 13.313,
+      "initial_failure_explanation": "Initial parallel test run hit the correctly enforced 5 GiB reserve while this task's disposable real-annotation profile held staging data. After real validation and cleanup of only those temporary downloads/profile, all 46 tests passed without changing resource guards."
+    },
+    "final_fault_and_navigation": {
+      "tests": 2,
+      "passed": 2,
+      "seconds": 2.394
+    },
+    "final_annotation_quality_fixture_passed": 22
+  },
+  "limitations": [
+    "No physical Galaxy A52 run of 0.3.1 yet; owner checklist provided.",
+    "Critical storage failures can also prevent journaling; bounded returned preview remains available.",
+    "QA graphs and the unchanged reconstruction reducer remain chromosome scoped; not an unlimited-size/memory guarantee.",
+    "Browser beforeunload is not guaranteed for mobile OS termination.",
+    "Existing 0.3.0 annotations are not retrospectively diagnosed.",
+    "No real ALY or human annotation benchmark for this fix."
+  ]
+}

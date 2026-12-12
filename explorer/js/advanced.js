@@ -100,15 +100,23 @@
             await E.tick();
             task.signal.throwIfAborted();
           }
-          const stats = job.finish(task.timings),
-            values = words.map((code, i) => {
-              const n = this.m.HEAPU64[job.countsPtr / 8 + i];
-              return {
-                word: E.word(code, c.k),
-                count: String(n),
-                ...this.values(n, code, c.k, c.strand, job.statsPtr),
-              };
-            });
+          let stats = job.finish(task.timings);
+          if (structural.unknown?.length)
+            stats = await this.knownDenominators(
+              job,
+              source,
+              { ...range, start: a, end: b },
+              structural.unknown,
+              task,
+            );
+          const values = words.map((code, i) => {
+            const n = this.m.HEAPU64[job.countsPtr / 8 + i];
+            return {
+              word: E.word(code, c.k),
+              count: String(n),
+              ...this.values(n, code, c.k, c.strand, job.statsPtr),
+            };
+          });
           rows.push({
             id: object.scientificId || object.id,
             qualified_id: object.id,

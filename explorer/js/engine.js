@@ -259,16 +259,26 @@
       );
       const result = s.prepared
         ? await E.importLocalAnnotations(s, files, options || {}, task)
-        : await E.importAnnotations(
-            s,
-            files,
-            {
-              ...options,
-              annotationMiB: Math.min(options?.annotationMiB ?? 64, remaining),
-            },
-            task.signal,
-            task.progress,
-          );
+        : E.importTemporaryAnnotations
+          ? await E.importTemporaryAnnotations(
+              s,
+              files,
+              {
+                ...options,
+                annotationMiB: Math.min(
+                  options?.annotationMiB ?? 64,
+                  remaining,
+                ),
+              },
+              task,
+            )
+          : await E.importAnnotations(
+              s,
+              files,
+              options || {},
+              task.signal,
+              task.progress,
+            );
       for (const [id, r] of this.results)
         if (r.sourceId === s.id) {
           this.drop(id);
@@ -333,18 +343,43 @@
         return value;
       }
       const before = performance.now(),
-        spans = await E.evaluateMask(
-          ast,
-          async (id) =>
-            source.category(
-              this.resolve(source, id),
-              range.record.key,
-              range.start,
-              range.end,
-              task.signal,
-            ),
-          [range.start, range.end],
-        );
+        truth = E.evaluateTruth
+          ? await E.evaluateTruth(
+              ast,
+              async (id) => {
+                let category = id;
+                try {
+                  category = this.resolve(source, id);
+                } catch (error) {
+                  if (!id) throw error;
+                }
+                return E.sourceTruth(
+                  source,
+                  category,
+                  range.record.key,
+                  range.start,
+                  range.end,
+                  task.signal,
+                );
+              },
+              [range.start, range.end],
+            )
+          : {
+              yes: await E.evaluateMask(
+                ast,
+                async (id) =>
+                  source.category(
+                    this.resolve(source, id),
+                    range.record.key,
+                    range.start,
+                    range.end,
+                    task.signal,
+                  ),
+                [range.start, range.end],
+              ),
+              unknown: [],
+            },
+        spans = truth.yes;
       task.signal.throwIfAborted();
       const handle =
         ast.op === "category" && ast.id.toUpperCase() === "ALL"
@@ -355,13 +390,14 @@
       if (handle && c.maskMode === "bits")
         handle.bitset(range.start, range.end);
       const bytes =
-          spans.length * 64 +
+          (spans.length + truth.unknown.length) * 64 +
           (c.maskMode === "bits"
             ? Math.ceil((range.end - range.start) / 8)
             : 0),
         value = {
           handle,
           spans,
+          unknown: truth.unknown,
           bytes,
           summary: {
             source_length: range.end - range.start,
@@ -372,7 +408,12 @@
                   (range.end - range.start)
                 : null,
             continuous_intervals: spans.length,
-            annotation_available: true,
+            annotation_available: !truth.unknown.length,
+            partial: !!truth.unknown.length,
+            unknown_length: truth.unknown.reduce((n, [a, b]) => n + b - a, 0),
+            unknown_intervals: truth.unknown,
+            denominator_policy:
+              "Unknown positions excluded from structural membership and eligible-source denominators",
             expression: E.formatExpression(ast),
             record: range.record.key,
           },
@@ -683,7 +724,17 @@
             await E.tick();
             task.signal.throwIfAborted();
           }
-          const stats = session.finish(task.timings);
+          let stats = session.finish(task.timings);
+          if (mask.unknown?.length)
+            stats = await this.knownDenominators(
+              session,
+              source,
+              range,
+              mask.unknown,
+              task,
+              result.windows,
+              c,
+            );
           result.matchTotal = String(
             BigInt(result.matchTotal) +
               BigInt(stats.matches_forward) +
@@ -733,6 +784,16 @@
               (320 + Math.max(1, config.words.length) * 192) +
             result.matches.length * 160 +
             result.records.length * 512;
+        result.metadata.annotation_quality = {
+          partial: result.masks.some((m) => m.partial),
+          masks: result.masks,
+          original_denominators: result.records.map(({ record, stats }) => ({
+            record,
+            source_starts: stats.original_source_starts ?? stats.source_starts,
+            source_query_starts:
+              stats.original_source_query_starts ?? stats.source_query_starts,
+          })),
+        };
         result.metadata.timings.total_ms = performance.now() - task.started;
         result.metadata.estimated_allocation = admitted;
         result.metadata.retained_bytes = result.memory;
@@ -787,6 +848,107 @@
       }
       for (let i = 2; i < 18; i++)
         m.HEAPU64[a.statsPtr / 8 + i] += m.HEAPU64[b.statsPtr / 8 + i];
+    }
+    async knownDenominators(
+      session,
+      source,
+      range,
+      unknown,
+      task,
+      windows = [],
+      context = null,
+    ) {
+      const known = E.subtract([[range.start, range.end]], unknown),
+        mask = KmeromicsAdapter.prepareMask(this.m, known, {
+          memoryLimit: 32 * 1048576,
+        }),
+        m = this.m,
+        originals = KmeromicsAdapter.stats(m, session.statsPtr),
+        scratch = m._malloc(18 * 8);
+      E.assert(scratch, "Denominator workspace allocation failed");
+      let job;
+      try {
+        const relevant = windows.filter(
+            (w) =>
+              w.record === range.record.key &&
+              w.start >= range.start &&
+              w.end <= range.end,
+          ),
+          byRange = new Map(relevant.map((w) => [w.start + ":" + w.end, w]));
+        job = new Session(
+          this,
+          {
+            ...session.c,
+            words: session.c.k ? [0] : [],
+            onMatch: null,
+            onWindow: session.c.window
+              ? (ptr) => {
+                  const stats = KmeromicsAdapter.stats(m, m.HEAPU32[ptr / 4]),
+                    w = byRange.get(stats.start + ":" + stats.end);
+                  if (!w) return;
+                  w.stats.original_source_starts = w.stats.source_starts;
+                  w.stats.original_source_query_starts =
+                    w.stats.source_query_starts;
+                  w.stats.source_starts = stats.selected_starts;
+                  w.stats.source_query_starts = stats.selected_query_starts;
+                  for (let i = 0; i < statKeys.length; i++)
+                    m.HEAPU64[scratch / 8 + i] = BigInt(
+                      i >= 8 && i < 12
+                        ? w.stats.bases[i - 8]
+                        : w.stats[statKeys[i]],
+                    );
+                  if (context)
+                    for (const row of w.rows)
+                      Object.assign(
+                        row,
+                        session.c.query
+                          ? this.queryMetrics(
+                              BigInt(row.count),
+                              context,
+                              w.stats,
+                            )
+                          : this.values(
+                              BigInt(row.count),
+                              row.code,
+                              session.c.k,
+                              session.c.strand,
+                              scratch,
+                            ),
+                      );
+                }
+              : null,
+          },
+          mask,
+        );
+        for await (const block of source.chunks(
+          range.record.key,
+          range.start,
+          range.end,
+          task.signal,
+          task,
+        )) {
+          task.signal.throwIfAborted();
+          job.feed(block, task.timings);
+          task.progress({
+            phase: "Resolving annotation-quality denominators",
+            record: range.record.key,
+          });
+          await E.tick();
+        }
+        const stats = job.finish(task.timings);
+        m.HEAPU64[session.statsPtr / 8 + 12] = BigInt(stats.selected_starts);
+        m.HEAPU64[session.statsPtr / 8 + 16] = BigInt(
+          stats.selected_query_starts,
+        );
+        const result = KmeromicsAdapter.stats(m, session.statsPtr);
+        result.original_source_starts = originals.source_starts;
+        result.original_source_query_starts = originals.source_query_starts;
+        return result;
+      } finally {
+        job?.free();
+        mask.free();
+        m._free(scratch);
+      }
     }
     values(count, code, k, strand, statsPtr) {
       const out = {};

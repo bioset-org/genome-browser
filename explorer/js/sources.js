@@ -368,6 +368,12 @@
           ({ elements, ...c }) => c,
         ),
         annotationFiles: this.annotationFiles,
+        annotationReports: (this.annotationReports || []).map(
+          ({ pages, unknown, ...r }) => ({
+            ...r,
+            unknown_regions: unknown?.length || 0,
+          }),
+        ),
         residentBytes: this.residentBytes,
         diagnostics: { ...this.diagnostics },
       };

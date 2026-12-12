@@ -86,7 +86,7 @@ class LibraryTests(unittest.TestCase):
     const left=await c.call('testDetails',{id:plain.id}),right=await c.call('testDetails',{id:saved.id});
     const unavailable=await c.call('map',{sourceId:saved.id,method:'profiles',args:['user','two','gene',100,0,100]}).then(()=>null,e=>e.message);
     const cross='one\\tx\\tmRNA\\t1\\t20\\t.\\t+\\t.\\tID=t_other\\ntwo\\tx\\texon\\t1\\t4\\t.\\t+\\t.\\tParent=t_other\\n';
-    const error=await c.call('annotate',{sourceId:saved.id,files:[new File([cross],'invalid.gff3')],options:{}}).then(()=>null,e=>e.message);
+    const error=await c.call('annotate',{sourceId:saved.id,files:[new File([cross],'invalid.gff3')],options:{mode:"strict"}}).then(()=>null,e=>e.message);
     const before=(await c.call('libraryList')).genomes[0];
     const q=c.request('annotate',{sourceId:saved.id,files:[new File([Array.from({length:4000},(_,i)=>`one\\tx\\texon\\t${i+1}\\t${i+2}\\t.\\t+\\t.\\tID=x${i};Note=${'large'.repeat(300)}\\n`).join('')],'cancel.gff3')],options:{}},{progress:v=>{if(v.phase.includes('staging'))c.cancel(q.id)}});
     const cancel=await q.promise.then(()=>null,e=>e.cancelled);
@@ -97,7 +97,7 @@ class LibraryTests(unittest.TestCase):
    def canonical(rows):
     return sorted([{k:v for k,v in row.items() if k not in ['localDetails','sourceRows']} for row in rows],key=lambda x:(x['category'],x['id']))
    self.assertEqual(canonical(result['left']),canonical(result['right']))
-   self.assertIn('unavailable',result['unavailable']);self.assertIn('Cross-record',result['error']);self.assertTrue(result['cancel']);self.assertEqual(result['beforeFingerprint'],result['afterFingerprint']);self.assertTrue(result['check']['passed']);self.assertEqual(result['count'],1)
+   self.assertIn('unavailable',result['unavailable']);self.assertIn('MISSING_PARENT',result['error']);self.assertTrue(result['cancel']);self.assertEqual(result['beforeFingerprint'],result['afterFingerprint']);self.assertTrue(result['check']['passed']);self.assertEqual(result['count'],1)
    b.close()
  def test_cancel_genome_and_temporary_fallback(self):
   with sync_playwright() as pw:
@@ -107,8 +107,8 @@ class LibraryTests(unittest.TestCase):
  def test_annotation_missing_and_declared_region(self):
   with sync_playwright() as pw:
    b=pw.chromium.launch(args=['--no-sandbox']);page=b.new_page();page.goto(self.url)
-   result=page.evaluate('''async()=>{const c=KmeromicsExplorer.client,d=await c.call('load',{kind:'local',persist:true,file:new File(['>one\\n'+'A'.repeat(100)+'\\n>two\\nAAAA'],'scope.fa')});const ann=await c.call('annotate',{sourceId:d.id,files:[new File(['##gff-version 3\\n##sequence-region one 2 50\\none\\tx\\tgene\\t2\\t10\\t.\\t+\\t.\\tID=g1\\n'],'scoped.gff3')],options:{}});const ctx=Explorer.newContext(ann.source);ctx.records=[d.records[0].key];ctx.k=2;ctx.expression='gene';const outside=await c.call('run',{context:ctx,module:'spectrum'}).then(()=>null,e=>e.message);ctx.rangeStart=1;ctx.rangeEnd=50;const selected=await c.call('run',{context:ctx,module:'spectrum'});ctx.rangeStart=0;ctx.rangeEnd=null;ctx.records=[d.records[1].key];const missing=await c.call('run',{context:ctx,module:'spectrum'}).then(()=>null,e=>e.message);await c.call('libraryDelete',{id:d.localId});return {outside,selected:selected.pooled,missing}}''')
-   self.assertIn('unavailable',result['outside']);self.assertIn('unavailable',result['missing']);self.assertEqual(result['selected']['selected_starts'],'8');b.close()
+   result=page.evaluate('''async()=>{const c=KmeromicsExplorer.client,d=await c.call('load',{kind:'local',persist:true,file:new File(['>one\\n'+'A'.repeat(100)+'\\n>two\\nAAAA'],'scope.fa')});const ann=await c.call('annotate',{sourceId:d.id,files:[new File(['##gff-version 3\\n##sequence-region one 2 50\\none\\tx\\tgene\\t2\\t10\\t.\\t+\\t.\\tID=g1\\n'],'scoped.gff3')],options:{}});const ctx=Explorer.newContext(ann.source);ctx.records=[d.records[0].key];ctx.k=2;ctx.expression='gene';const outside=await c.call('run',{context:ctx,module:'spectrum'});ctx.rangeStart=1;ctx.rangeEnd=50;const selected=await c.call('run',{context:ctx,module:'spectrum'});ctx.rangeStart=0;ctx.rangeEnd=null;ctx.records=[d.records[1].key];const missing=await c.call('run',{context:ctx,module:'spectrum'});await c.call('libraryDelete',{id:d.localId});return {outside,selected:selected.pooled,missing}}''')
+   self.assertTrue(result['outside']['masks'][0]['partial']);self.assertEqual(result['outside']['pooled']['source_starts'],'48');self.assertTrue(result['missing']['masks'][0]['partial']);self.assertEqual(result['missing']['pooled']['source_starts'],'0');self.assertEqual(result['selected']['selected_starts'],'8');b.close()
  def test_independent_copies_and_original_headers(self):
   with sync_playwright() as pw:
    b=pw.chromium.launch(args=['--no-sandbox']);page=b.new_page();page.goto(self.url)

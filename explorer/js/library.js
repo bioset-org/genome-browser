@@ -397,6 +397,12 @@
     descriptor() {
       return {
         ...super.descriptor(),
+        annotationReports: (this.localMeta.annotationReports || []).map(
+          ({ pages, unknown, ...r }) => ({
+            ...r,
+            unknown_regions: unknown?.length || 0,
+          }),
+        ),
         prepared: true,
         localId: this.localId,
         organism: this.localMeta.organism || "",
@@ -623,6 +629,7 @@ Explorer.Library.prototype.removeAnnotations = async function (id) {
     m.annotationFiles = [];
     m.annotationShards = [];
     m.annotationAttributeGroups = {};
+    m.annotationReports = [];
     m.categories = [];
     m.fingerprint = Explorer.hashText(
       Explorer.stable({

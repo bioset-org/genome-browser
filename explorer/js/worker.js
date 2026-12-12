@@ -82,6 +82,12 @@ async function handle(method, args, task) {
     }
     case "load":
       return service.load(args, task);
+    case "annotationIssues":
+      return Explorer.annotationIssues(
+        service.source(args.sourceId),
+        args,
+        task,
+      );
     case "annotate":
       return service.annotate(args.sourceId, args.files, args.options, task);
     case "run":
@@ -164,6 +170,7 @@ onmessage = ({ data }) => {
           name: error.name,
           message: error.message,
           cancelled: task.signal.aborted,
+          annotationQuality: error.annotationQuality,
         },
       });
     } finally {

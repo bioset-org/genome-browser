@@ -9,7 +9,7 @@ for name,row in manifest['files'].items():
 parts=['var window=globalThis;']
 for file,name in [('scalar.js','KmeromicsScalar'),('simd.js','KmeromicsSIMD')]:parts.extend([(vendor/file).read_text(),f'globalThis.{name}=KmeromicsCore;'])
 parts.append((vendor/'adapter.js').read_text())
-for path in ['browser/js/profiles.js','browser/js/sequence.js','browser/js/catalog.js','browser/js/compact.js','browser/js/data.js','explorer/js/common.js','explorer/js/hash.js','explorer/js/sources.js','explorer/js/library.js','explorer/js/annotations.js','explorer/js/local-annotations.js','explorer/js/engine.js','explorer/js/advanced.js','explorer/js/export.js','explorer/js/views.js','explorer/js/worker.js']:
+for path in ['browser/js/profiles.js','browser/js/sequence.js','browser/js/catalog.js','browser/js/compact.js','browser/js/data.js','explorer/js/common.js','explorer/js/hash.js','explorer/js/sources.js','explorer/js/library.js','explorer/js/annotations.js','explorer/js/annotation-quality.js','explorer/js/local-annotations.js','explorer/js/engine.js','explorer/js/advanced.js','explorer/js/export.js','explorer/js/views.js','explorer/js/worker.js']:
  p=root/path
  if p.exists():parts.append(p.read_text())
 (out/'worker-bundle.js').write_text('globalThis.ExplorerWorkerSource='+json.dumps('\n'.join(parts))+';\n')

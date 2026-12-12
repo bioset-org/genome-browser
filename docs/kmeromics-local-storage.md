@@ -162,3 +162,16 @@ Explorer URL can be reopened without a network, including the auxiliary map.
 The server's short `/explorer/` redirect can still require a network: bookmark
 the final application URL. `file://` standalone ZIPs use local assets and never
 register a service worker. Updating app assets does not migrate/delete the library.
+
+## 0.3.1 annotation-quality extension
+
+`local-1` and the database version remain unchanged. Optional `annotationReports`
+contain status/counters, source-file references, unknown-category interval unions
+and paged `annotation_issues` descriptors. Issue pages use the existing compressed
+shared-string codec and checksummed payload containers. Original raw rows, source
+line ordinals and decisions are preserved. `sourceParts` retain original per-part
+coordinates/strand/phase for discontinuous/circular features. Coordinates in `.core`
+remain reference zero-based half-open intervals. Failed journals live in separate
+`q_` payload containers referenced by owner files; they do not alter the scientific
+annotation fingerprint. Removing annotations also removes their journals.
+See [0.3.1 semantics and limitations](kmeromics-explorer-0.3.1.md).

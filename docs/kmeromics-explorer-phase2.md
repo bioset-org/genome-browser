@@ -356,3 +356,11 @@ RSS if available; do not equate the linear heap with total process memory.
 These limitations are explicit rather than placeholder sections or silently
 changed scientific semantics. Existing research results and algorithms remain
 untouched; subsequent work can extend the shared analytical contracts.
+
+### 0.3.1-preview: resilient real annotations
+
+See [the 0.3.1 report](kmeromics-explorer-0.3.1.md) for the exact original ATH
+trans-splicing/circular-coordinate diagnosis, full GFF3 import measurements,
+quality journals, three-valued masks, operation guards and compatibility notes.
+The unmasked reopened real ATH k4/k8/k10/k12 controls match the owner's values.
+This remains an application-only branch release, with no production deployment.
