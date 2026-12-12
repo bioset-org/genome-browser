@@ -1,0 +1,546 @@
+{
+  "scope": "GCF_000001735.4 nuclear genes, individual k1 A C G T, ALL. Ordered rows SHA-256 over JSON [start,end,strand,stats,rows]. Times in ms. Primary runs used loopback HTTP, offline used file://.",
+  "inputs": {
+    "ath.fna.gz": {
+      "bytes": 37482399,
+      "sha256": "a182f3c71662973dc636cacd7722588c9bbe3c8ea6ce62b1bae7dac940545d47"
+    },
+    "ath.gff.gz": {
+      "bytes": 22213077,
+      "sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f"
+    }
+  },
+  "baseline": [
+    {
+      "strand": 4,
+      "elapsed": 116767.89999999851,
+      "timings": {
+        "prepare_ms": 0,
+        "mask_ms": 0.10000000149011612,
+        "compute_ms": 4543.399999752641,
+        "total_ms": 116755.80000000075,
+        "local_block_read_ms": 5043.5,
+        "wasm_feed_ms": 2102.9999999292195,
+        "wasm_input_prepare_ms": 2409.6999998167157,
+        "wasm_finish_ms": 53.4000000692904
+      },
+      "bases": [
+        19621560,
+        12537642,
+        13871199,
+        22165849
+      ],
+      "total_bp": 68196260,
+      "canonical_bp": 68196250,
+      "ambiguous_bp": 10,
+      "objects": 33056,
+      "by_reference": {
+        "user|NC_003070.9": {
+          "bases": [
+            5254071,
+            3347424,
+            3699195,
+            5928923
+          ],
+          "objects": 8771
+        },
+        "user|NC_003071.7": {
+          "bases": [
+            2996512,
+            1913505,
+            2110758,
+            3385175
+          ],
+          "objects": 5265
+        },
+        "user|NC_003074.8": {
+          "bases": [
+            3827642,
+            2470772,
+            2729952,
+            4324950
+          ],
+          "objects": 6544
+        },
+        "user|NC_003075.7": {
+          "bases": [
+            2999900,
+            1915654,
+            2123013,
+            3385602
+          ],
+          "objects": 5007
+        },
+        "user|NC_003076.8": {
+          "bases": [
+            4543435,
+            2890287,
+            3208281,
+            5141199
+          ],
+          "objects": 7469
+        }
+      },
+      "diagnostics": {
+        "unknown_orientation_objects": 0,
+        "unknown_orientation_preview": [],
+        "preview_limit": 100,
+        "population": "Independent biological objects; overlapping objects counted independently"
+      },
+      "hash": "0d0af6475adba7cd15e21ae073e41c5a7112d83873d06e77febee9084e06489d"
+    },
+    {
+      "strand": 0,
+      "elapsed": 128886.10000000149,
+      "timings": {
+        "prepare_ms": 0,
+        "mask_ms": 0,
+        "compute_ms": 4970.499999076128,
+        "total_ms": 128871.30000000075,
+        "local_block_read_ms": 8667.40000006184,
+        "wasm_feed_ms": 2332.799999333918,
+        "wasm_input_prepare_ms": 2602.0999997891486,
+        "wasm_finish_ms": 112.19999998435378
+      },
+      "bases": [
+        20905244,
+        13197055,
+        13211786,
+        20882165
+      ],
+      "total_bp": 68196260,
+      "canonical_bp": 68196250,
+      "ambiguous_bp": 10,
+      "objects": 33056,
+      "by_reference": {
+        "user|NC_003070.9": {
+          "bases": [
+            5601062,
+            3522295,
+            3524324,
+            5581932
+          ],
+          "objects": 8771
+        },
+        "user|NC_003071.7": {
+          "bases": [
+            3188807,
+            2014354,
+            2009909,
+            3192880
+          ],
+          "objects": 5265
+        },
+        "user|NC_003074.8": {
+          "bases": [
+            4083638,
+            2597915,
+            2602809,
+            4068954
+          ],
+          "objects": 6544
+        },
+        "user|NC_003075.7": {
+          "bases": [
+            3204745,
+            2017522,
+            2021145,
+            3180757
+          ],
+          "objects": 5007
+        },
+        "user|NC_003076.8": {
+          "bases": [
+            4826992,
+            3044969,
+            3053599,
+            4857642
+          ],
+          "objects": 7469
+        }
+      },
+      "diagnostics": null,
+      "hash": "c73adc04e50a454e2c3d06d8e4a1fc6ea849bb9aeb4caf7ab01bd2817b531c17"
+    }
+  ],
+  "preview": [
+    {
+      "strand": 4,
+      "elapsed": 7414.5,
+      "timings": {
+        "prepare_ms": 0,
+        "mask_ms": 0.09999999776482582,
+        "compute_ms": 2004.4000002145767,
+        "total_ms": 7400.89999999851,
+        "element_lookup_ms": 570.0000000037253,
+        "element_yield_ms": 23.899999998509884,
+        "element_yields": 204,
+        "local_block_read_ms": 4221.399999950081,
+        "wasm_feed_ms": 1787.2000002413988,
+        "wasm_input_prepare_ms": 200.29999997094274,
+        "wasm_finish_ms": 10,
+        "element_loop_ms": 6758.000000003725,
+        "element_summary_ms": 66.09999999776483
+      },
+      "bases": [
+        19621560,
+        12537642,
+        13871199,
+        22165849
+      ],
+      "total_bp": 68196260,
+      "canonical_bp": 68196250,
+      "ambiguous_bp": 10,
+      "objects": 33056,
+      "by_reference": {
+        "user|NC_003070.9": {
+          "bases": [
+            5254071,
+            3347424,
+            3699195,
+            5928923
+          ],
+          "objects": 8771
+        },
+        "user|NC_003071.7": {
+          "bases": [
+            2996512,
+            1913505,
+            2110758,
+            3385175
+          ],
+          "objects": 5265
+        },
+        "user|NC_003074.8": {
+          "bases": [
+            3827642,
+            2470772,
+            2729952,
+            4324950
+          ],
+          "objects": 6544
+        },
+        "user|NC_003075.7": {
+          "bases": [
+            2999900,
+            1915654,
+            2123013,
+            3385602
+          ],
+          "objects": 5007
+        },
+        "user|NC_003076.8": {
+          "bases": [
+            4543435,
+            2890287,
+            3208281,
+            5141199
+          ],
+          "objects": 7469
+        }
+      },
+      "diagnostics": {
+        "unknown_orientation_objects": 0,
+        "unknown_orientation_preview": [],
+        "preview_limit": 100,
+        "population": "Independent biological objects; overlapping objects counted independently"
+      },
+      "hash": "0d0af6475adba7cd15e21ae073e41c5a7112d83873d06e77febee9084e06489d"
+    },
+    {
+      "strand": 0,
+      "elapsed": 11469.099999997765,
+      "timings": {
+        "prepare_ms": 0,
+        "mask_ms": 0,
+        "compute_ms": 2573.7000000067055,
+        "total_ms": 11453,
+        "element_lookup_ms": 992.0999999977648,
+        "element_yield_ms": 38.69999999925494,
+        "element_yields": 295,
+        "local_block_read_ms": 7157.9000000320375,
+        "wasm_feed_ms": 2284.3000000827014,
+        "wasm_input_prepare_ms": 264.8999999947846,
+        "wasm_finish_ms": 11.100000031292439,
+        "element_loop_ms": 10403.39999999851,
+        "element_summary_ms": 54.5
+      },
+      "bases": [
+        20905244,
+        13197055,
+        13211786,
+        20882165
+      ],
+      "total_bp": 68196260,
+      "canonical_bp": 68196250,
+      "ambiguous_bp": 10,
+      "objects": 33056,
+      "by_reference": {
+        "user|NC_003070.9": {
+          "bases": [
+            5601062,
+            3522295,
+            3524324,
+            5581932
+          ],
+          "objects": 8771
+        },
+        "user|NC_003071.7": {
+          "bases": [
+            3188807,
+            2014354,
+            2009909,
+            3192880
+          ],
+          "objects": 5265
+        },
+        "user|NC_003074.8": {
+          "bases": [
+            4083638,
+            2597915,
+            2602809,
+            4068954
+          ],
+          "objects": 6544
+        },
+        "user|NC_003075.7": {
+          "bases": [
+            3204745,
+            2017522,
+            2021145,
+            3180757
+          ],
+          "objects": 5007
+        },
+        "user|NC_003076.8": {
+          "bases": [
+            4826992,
+            3044969,
+            3053599,
+            4857642
+          ],
+          "objects": 7469
+        }
+      },
+      "diagnostics": null,
+      "hash": "c73adc04e50a454e2c3d06d8e4a1fc6ea849bb9aeb4caf7ab01bd2817b531c17"
+    },
+    {
+      "strand": 4,
+      "elapsed": 8652.699999999255,
+      "timings": {
+        "prepare_ms": 0,
+        "mask_ms": 0,
+        "compute_ms": 2133.099999997765,
+        "total_ms": 8642.900000002235,
+        "element_lookup_ms": 797,
+        "element_yield_ms": 26.700000025331974,
+        "element_yields": 230,
+        "local_block_read_ms": 5136.099999971688,
+        "wasm_feed_ms": 1916.4999999888241,
+        "wasm_input_prepare_ms": 198.8999999947846,
+        "wasm_finish_ms": 8.80000001937151,
+        "element_loop_ms": 7791.399999994785,
+        "element_summary_ms": 53.099999997764826
+      },
+      "bases": [
+        19621560,
+        12537642,
+        13871199,
+        22165849
+      ],
+      "total_bp": 68196260,
+      "canonical_bp": 68196250,
+      "ambiguous_bp": 10,
+      "objects": 33056,
+      "by_reference": {
+        "user|NC_003070.9": {
+          "bases": [
+            5254071,
+            3347424,
+            3699195,
+            5928923
+          ],
+          "objects": 8771
+        },
+        "user|NC_003071.7": {
+          "bases": [
+            2996512,
+            1913505,
+            2110758,
+            3385175
+          ],
+          "objects": 5265
+        },
+        "user|NC_003074.8": {
+          "bases": [
+            3827642,
+            2470772,
+            2729952,
+            4324950
+          ],
+          "objects": 6544
+        },
+        "user|NC_003075.7": {
+          "bases": [
+            2999900,
+            1915654,
+            2123013,
+            3385602
+          ],
+          "objects": 5007
+        },
+        "user|NC_003076.8": {
+          "bases": [
+            4543435,
+            2890287,
+            3208281,
+            5141199
+          ],
+          "objects": 7469
+        }
+      },
+      "diagnostics": {
+        "unknown_orientation_objects": 0,
+        "unknown_orientation_preview": [],
+        "preview_limit": 100,
+        "population": "Independent biological objects; overlapping objects counted independently"
+      },
+      "hash": "0d0af6475adba7cd15e21ae073e41c5a7112d83873d06e77febee9084e06489d"
+    },
+    {
+      "strand": 0,
+      "elapsed": 6873.300000000745,
+      "timings": {
+        "prepare_ms": 0,
+        "mask_ms": 0,
+        "compute_ms": 1949.4000001475215,
+        "total_ms": 6861.5,
+        "element_lookup_ms": 616.4000000022352,
+        "element_yield_ms": 10.99999999627471,
+        "element_yields": 190,
+        "local_block_read_ms": 3780.9999998770654,
+        "wasm_feed_ms": 1752.1000001765788,
+        "wasm_input_prepare_ms": 178.29999992623925,
+        "wasm_finish_ms": 8.299999978393316,
+        "element_loop_ms": 6179.39999999851,
+        "element_summary_ms": 63.29999999701977
+      },
+      "bases": [
+        20905244,
+        13197055,
+        13211786,
+        20882165
+      ],
+      "total_bp": 68196260,
+      "canonical_bp": 68196250,
+      "ambiguous_bp": 10,
+      "objects": 33056,
+      "by_reference": {
+        "user|NC_003070.9": {
+          "bases": [
+            5601062,
+            3522295,
+            3524324,
+            5581932
+          ],
+          "objects": 8771
+        },
+        "user|NC_003071.7": {
+          "bases": [
+            3188807,
+            2014354,
+            2009909,
+            3192880
+          ],
+          "objects": 5265
+        },
+        "user|NC_003074.8": {
+          "bases": [
+            4083638,
+            2597915,
+            2602809,
+            4068954
+          ],
+          "objects": 6544
+        },
+        "user|NC_003075.7": {
+          "bases": [
+            3204745,
+            2017522,
+            2021145,
+            3180757
+          ],
+          "objects": 5007
+        },
+        "user|NC_003076.8": {
+          "bases": [
+            4826992,
+            3044969,
+            3053599,
+            4857642
+          ],
+          "objects": 7469
+        }
+      },
+      "diagnostics": null,
+      "hash": "c73adc04e50a454e2c3d06d8e4a1fc6ea849bb9aeb4caf7ab01bd2817b531c17"
+    }
+  ],
+  "offline_preview": [
+    {
+      "strand": 4,
+      "elapsed": 12286.60000000149,
+      "timings": {
+        "prepare_ms": 0,
+        "mask_ms": 0.09999999776482582,
+        "compute_ms": 2513.299999885261,
+        "total_ms": 12266.39999999851,
+        "element_lookup_ms": 1202.6000000089407,
+        "element_yield_ms": 18.299999985843897,
+        "element_yields": 320,
+        "local_block_read_ms": 7786.300000008196,
+        "wasm_feed_ms": 2239.2000000476837,
+        "wasm_input_prepare_ms": 253.39999987185,
+        "wasm_finish_ms": 10.5,
+        "element_loop_ms": 10977.5,
+        "element_summary_ms": 71
+      },
+      "hash": "0d0af6475adba7cd15e21ae073e41c5a7112d83873d06e77febee9084e06489d",
+      "bases": [
+        19621560,
+        12537642,
+        13871199,
+        22165849
+      ],
+      "objects": 33056
+    },
+    {
+      "strand": 0,
+      "elapsed": 12723,
+      "timings": {
+        "prepare_ms": 0,
+        "mask_ms": 0,
+        "compute_ms": 2597.3999997638166,
+        "total_ms": 12713.10000000149,
+        "element_lookup_ms": 997.9000000022352,
+        "element_yield_ms": 31.399999994784594,
+        "element_yields": 321,
+        "local_block_read_ms": 8368.400000017136,
+        "wasm_feed_ms": 2350.3999997600913,
+        "wasm_input_prepare_ms": 224.30000003427267,
+        "wasm_finish_ms": 10.500000022351742,
+        "element_loop_ms": 11658.5,
+        "element_summary_ms": 55.600000001490116
+      },
+      "hash": "c73adc04e50a454e2c3d06d8e4a1fc6ea849bb9aeb4caf7ab01bd2817b531c17",
+      "bases": [
+        20905244,
+        13197055,
+        13211786,
+        20882165
+      ],
+      "objects": 33056
+    }
+  ]
+}

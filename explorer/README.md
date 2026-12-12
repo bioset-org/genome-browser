@@ -1,6 +1,6 @@
 # Kmeromics Explorer
 
-Working preliminary analytical application (`0.3.0-preview`) on the
+Working preliminary analytical application (`0.3.3-preview`) on the
 `explorer-phase2` branch. The existing Genome Browser, builders, scientific
 packages and main branch remain unchanged. See the complete
 [implementation and scientific limitations report](../docs/kmeromics-explorer-phase2.md).
@@ -162,3 +162,8 @@ preserve original coordinates and feature boundaries. See
 [the report](../docs/kmeromics-explorer-0.3.2.md),
 [Android checklist](../docs/android-test-0.3.2.md), and
 [owner-run update/rollback](../docs/explorer-update-0.3.2.md).
+
+## 0.3.3 individual element performance
+
+See [the paired Arabidopsis benchmark](../docs/kmeromics-explorer-0.3.3.md)
+and [update, rollback and Android retest](../docs/explorer-update-0.3.3.md).

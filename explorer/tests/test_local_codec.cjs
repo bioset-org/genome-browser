@@ -27,6 +27,9 @@ for (const file of ["common", "hash", "sources", "library"])
           new TextDecoder().decode(m.HEAPU8.subarray(p, p + n)),
         );
       assert.equal(decoded, text.slice(a, b));
+      for (const group of [block.unknown, block.soft, block.iupac])
+        for (const [start, end] of group)
+          assert(start < 751 + b && end > 751 + a);
       cases++;
     }
   }

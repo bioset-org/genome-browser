@@ -255,6 +255,40 @@ async function setup(seq, gff) {
   provider.objects=async(...args)=>{const [o]=await originalObjects(...args);return [{...o,id:'same-id',strand:'+'},{...o,id:'same-id',strand:'-'}]};
   const conflictingId=await duplicateId.engine.run(duplicateId.c,'overview',task());assert.equal(conflictingId.pooled.selected,'0');assert.equal(conflictingId.masks[0].unknown_length,4);
   const unanchored=await setup('AAAACCCC',g('a',0,4));unanchored.c.expression='ALL OR gene';await assert.rejects(unanchored.engine.run(unanchored.c,'spectrum',task()),/no unambiguous feature anchor/);
+  // Disjoint runs, an unaffected gene, an empty mask, and a partial gene.
+  const batch = await setup("AAAACCCCTTTT", g("a", 0, 4) + g("b", 4, 8) + g("c", 8, 12, "-"));
+  batch.c.module.elements.mode = "individual";
+  batch.c.module.elements.category = "gene";
+  batch.c.words = ["AA", "TT"];
+  batch.engine.mask = async () => ({
+    spans: [[0, 4], [8, 10], [11, 12]],
+    unknown: [[10, 11]],
+    summary: { partial: true },
+  });
+  const src = batch.engine.source(batch.c.sourceId);
+  const readChunks = src.chunks.bind(src);
+  let reads = 0;
+  src.chunks = (...args) => {
+    reads++;
+    return readChunks(...args);
+  };
+  const messages = [], work = task();
+  work.progress = (v) => messages.push(v);
+  const result = await batch.engine.elementStats(batch.c, work);
+  assert.equal(reads, 4); // Only the third gene needs a second denominator pass.
+  assert.deepEqual(result.rows.map(o => o.stats.source_starts), ["3", "3", "1"]);
+  assert.deepEqual(result.rows.map(o => o.stats.original_source_starts), ["3", "3", "3"]);
+  assert.deepEqual(result.rows.map(o => o.stats.selected_starts), ["3", "0", "1"]);
+  assert.deepEqual(result.rows.map(o => o.rows[0].count), ["3", "0", "1"]);
+  assert.equal(result.rows[1].rows[0].frequency_selected, null);
+  assert.equal(messages.at(-1).done, 3);
+  assert.equal(messages.at(-1).total, 3);
+  assert.ok(work.timings.element_loop_ms >= 0);
+  const interrupted = task(), stop = new AbortController();
+  interrupted.signal = stop.signal;
+  interrupted.progress = () => stop.abort();
+  await assert.rejects(batch.engine.elementStats(batch.c, interrupted), e => e.name === "AbortError");
+  assert.deepEqual((await batch.engine.elementStats(batch.c, task())).rows, result.rows);
   console.log(
     "Feature strand: union starts/composition, object overlaps, reverse chunk order, IUPAC, unknown/opposing strands, original hit coordinates, windows, iid and unsupported masks passed",
   );

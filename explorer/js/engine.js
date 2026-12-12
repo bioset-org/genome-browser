@@ -858,6 +858,7 @@
       task,
       windows = [],
       context = null,
+      elementCheckpoint = null,
     ) {
       const known = E.subtract([[range.start, range.end]], unknown),
         mask = KmeromicsAdapter.prepareMask(this.m, known, {
@@ -930,6 +931,10 @@
         )) {
           task.signal.throwIfAborted();
           job.feed(block, task.timings);
+          if (elementCheckpoint) {
+            await elementCheckpoint();
+            continue;
+          }
           task.progress({
             phase: "Resolving annotation-quality denominators",
             record: range.record.key,

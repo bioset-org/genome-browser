@@ -2,7 +2,7 @@
 "use strict";
 globalThis.Explorer = globalThis.Explorer || {};
 ((E) => {
-  E.VERSION = "0.3.2-preview";
+  E.VERSION = "0.3.3-preview";
   E.CORE = "0.1.0";
   E.CORE_REV = "b42e491c6ea5d5abb6420c0087ac6297c87610b4";
   // Match half-open histogram edges using their actual floating-point values.

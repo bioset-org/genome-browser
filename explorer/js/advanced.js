@@ -1,6 +1,19 @@
 /* Element populations and comparisons are reducers over the same C calculations. */
 "use strict";
 ((E) => {
+  // Normalized mask runs are sorted and disjoint. Objects need not be sorted.
+  function runsInRange(runs, start, end) {
+    let lo = 0, hi = runs.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (runs[mid][1] <= start) lo = mid + 1;
+      else hi = mid;
+    }
+    let last = lo;
+    while (last < runs.length && runs[last][0] < end) last++;
+    return runs.slice(lo, last);
+  }
+
   E.Engine.prototype.elementStats = async function (c, task) {
     E.assert(
       c.strand !== 3,
@@ -57,128 +70,159 @@
       population:
         "Independent biological objects; overlapping objects counted independently",
     };
-    let count = 0;
+    const metrics = task.timings;
+    let nextYield = performance.now() + 32;
+    const yieldWorker = async () => {
+      const before = performance.now();
+      await E.tick();
+      task.signal.throwIfAborted();
+      const now = performance.now();
+      nextYield = now + 32;
+      E.addTiming(metrics, "element_yield_ms", now - before);
+      E.addTiming(metrics, "element_yields", 1);
+    };
     for (const range of ranges) {
-      const recordStartCount = count;
-      const structural = await this.mask(source, c, range, task),
-        objects = await source.objects(
-          category,
-          range.record.key,
-          range.start,
-          range.end,
-          task.signal,
+      const structural = await this.mask(source, c, range, task);
+      try {
+        const lookup = performance.now();
+        const objects = await source.objects(
+          category, range.record.key, range.start, range.end, task.signal,
         );
-      E.assert(
-        rows.length + objects.length <= 50000,
-        "Per-element result admission is 50,000 objects; narrow the range",
-      );
-      for (const object of objects) {
-        task.signal.throwIfAborted();
-        if (c.strand === 4 && !E.featureOrientation(object)) {
-          orientationDiagnostics.unknown_orientation_objects++;
-          if (orientationDiagnostics.unknown_orientation_preview.length < 100)
-            orientationDiagnostics.unknown_orientation_preview.push({
+        E.addTiming(metrics, "element_lookup_ms", performance.now() - lookup);
+        let done = 0, nextProgress = 0;
+        const report = () => {
+          task.progress({
+            phase: "Analyzing individual elements (current chromosome)",
+            done, total: objects.length, unit: "elements", record: range.record.key,
+          });
+          nextProgress = performance.now() + 100;
+        };
+        report();
+        const loop = performance.now();
+        E.assert(
+          rows.length + objects.length <= 50000,
+          "Per-element result admission is 50,000 objects; narrow the range",
+        );
+        for (const object of objects) {
+          if (performance.now() >= nextProgress) report();
+          if (performance.now() >= nextYield) await yieldWorker();
+          done++;
+          task.signal.throwIfAborted();
+          if (c.strand === 4 && !E.featureOrientation(object)) {
+            orientationDiagnostics.unknown_orientation_objects++;
+            if (orientationDiagnostics.unknown_orientation_preview.length < 100)
+              orientationDiagnostics.unknown_orientation_preview.push({
+                id: object.scientificId || object.id,
+                record: object.record,
+                start: object.start,
+                end: object.end,
+                strand: object.strand,
+              });
+            continue;
+          }
+          const a = Math.max(range.start, object.start),
+            b = Math.min(range.end, object.end),
+            segments = E.union(object.segments),
+            spans = E.intersect(
+              runsInRange(structural.spans, a, b),
+              E.intersect(segments, [[a, b]]),
+            );
+          // A null Core mask means all positions. Empty selections need an explicit mask.
+          const full = spans.length === 1 && spans[0][0] === a && spans[0][1] === b;
+          const mask = full ? null : KmeromicsAdapter.prepareMask(this.m, spans, {
+            memoryLimit: Math.min((c.memoryMiB * 1048576) / 4, 64 * 1048576),
+          });
+          let job = null;
+          try {
+            job = new E.Session(
+              this,
+              {
+                start: a,
+                end: b,
+                k: c.k,
+                strand:
+                  c.strand === 4 ? (object.strand === "-" ? 1 : 0) : c.strand,
+                words,
+                memoryBytes: c.memoryMiB * 1048576,
+              },
+              mask,
+            );
+            for await (const block of source.chunks(
+              range.record.key,
+              a,
+              b,
+              task.signal,
+              task,
+            )) {
+              const t = performance.now();
+              job.feed(block, task.timings);
+              task.timings.compute_ms += performance.now() - t;
+              if (performance.now() >= nextYield) await yieldWorker();
+              task.signal.throwIfAborted();
+            }
+            let stats = job.finish(task.timings);
+            if (structural.unknown?.length) {
+              const unknown = runsInRange(structural.unknown, a, b);
+              if (unknown.length) {
+                stats = await this.knownDenominators(
+                  job,
+                  source,
+                  { ...range, start: a, end: b },
+                  unknown,
+                  task,
+                  [],
+                  null,
+                  () => performance.now() >= nextYield ? yieldWorker() : undefined,
+                );
+              } else {
+                // Keep the original export fields without rereading unaffected DNA.
+                stats.original_source_starts = stats.source_starts;
+                stats.original_source_query_starts = stats.source_query_starts;
+              }
+            }
+            if (c.strand === 4 && object.strand === "-") {
+              stats.bases.reverse();
+              this.m.HEAPU64.set(stats.bases.map(BigInt), job.statsPtr / 8 + 8);
+            }
+            const values = words.map((code, i) => {
+              const n = this.m.HEAPU64[job.countsPtr / 8 + i];
+              return {
+                word: E.word(code, c.k),
+                count: String(n),
+                ...this.values(n, code, c.k, c.strand, job.statsPtr),
+              };
+            });
+            rows.push({
               id: object.scientificId || object.id,
-              record: object.record,
+              qualified_id: object.id,
+              record: range.record.key,
               start: object.start,
               end: object.end,
+              original_segment_bp: segments.reduce(
+                (n, [a, b]) => n + b - a,
+                0,
+              ),
+              analyzed_length: Number(stats.selected),
+              clipped: a !== object.start || b !== object.end,
+              segments: object.segments,
               strand: object.strand,
+              provenance: object.provenance,
+              stats,
+              rows: values,
             });
-          continue;
-        }
-        const spans = E.intersect(
-            structural.spans,
-            E.intersect(E.union(object.segments), [[range.start, range.end]]),
-          ),
-          a = Math.max(range.start, object.start),
-          b = Math.min(range.end, object.end);
-        const mask = KmeromicsAdapter.prepareMask(this.m, spans, {
-          memoryLimit: Math.min((c.memoryMiB * 1048576) / 4, 64 * 1048576),
-        });
-        let job = null;
-        try {
-          job = new E.Session(
-            this,
-            {
-              start: a,
-              end: b,
-              k: c.k,
-              strand:
-                c.strand === 4 ? (object.strand === "-" ? 1 : 0) : c.strand,
-              words,
-              memoryBytes: c.memoryMiB * 1048576,
-            },
-            mask,
-          );
-          for await (const block of source.chunks(
-            range.record.key,
-            a,
-            b,
-            task.signal,
-            task,
-          )) {
-            const t = performance.now();
-            job.feed(block, task.timings);
-            task.timings.compute_ms += performance.now() - t;
-            await E.tick();
-            task.signal.throwIfAborted();
+          } finally {
+            job?.free();
+            mask?.free();
           }
-          let stats = job.finish(task.timings);
-          if (structural.unknown?.length)
-            stats = await this.knownDenominators(
-              job,
-              source,
-              { ...range, start: a, end: b },
-              structural.unknown,
-              task,
-            );
-          if (c.strand === 4 && object.strand === "-") {
-            stats.bases.reverse();
-            this.m.HEAPU64.set(stats.bases.map(BigInt), job.statsPtr / 8 + 8);
-          }
-          const values = words.map((code, i) => {
-            const n = this.m.HEAPU64[job.countsPtr / 8 + i];
-            return {
-              word: E.word(code, c.k),
-              count: String(n),
-              ...this.values(n, code, c.k, c.strand, job.statsPtr),
-            };
-          });
-          rows.push({
-            id: object.scientificId || object.id,
-            qualified_id: object.id,
-            record: range.record.key,
-            start: object.start,
-            end: object.end,
-            original_segment_bp: E.union(object.segments).reduce(
-              (n, [a, b]) => n + b - a,
-              0,
-            ),
-            analyzed_length: Number(stats.selected),
-            clipped: a !== object.start || b !== object.end,
-            segments: object.segments,
-            strand: object.strand,
-            provenance: object.provenance,
-            stats,
-            rows: values,
-          });
-        } finally {
-          job?.free();
-          mask.free();
         }
-        task.progress({
-          phase: "Analyzing individual elements (current chromosome)",
-          done: ++count - recordStartCount,
-          total: objects.length,
-          unit: "elements",
-          record: range.record.key,
-        });
-        if (count % 32 === 0 || count - recordStartCount === objects.length)
-          await E.tick();
+        report();
+        E.addTiming(metrics, "element_loop_ms", performance.now() - loop);
+        masks.push(structural.summary);
+      } finally {
+        if (structural.ephemeral) structural.handle?.free();
       }
-      masks.push(structural.summary);
-      if (structural.ephemeral) structural.handle?.free();
     }
+    const summaryStart = performance.now();
     const summaries = words.map((code, i) => {
       const values = rows
           .map((e) => e.rows[i].frequency_selected)
@@ -211,6 +255,7 @@
           "unweighted across eligible objects; not pooled sequence frequency",
       };
     });
+    E.addTiming(metrics, "element_summary_ms", performance.now() - summaryStart);
     const id = "r" + ++this.serial,
       metadata = this.metadata(source, c, "elements", ranges, task),
       result = {

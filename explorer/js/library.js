@@ -344,17 +344,28 @@
     );
     let at = 24 + n;
     const runs = counts.map((count, i) => {
-      const rows = [];
-      for (let x = 0; x < count; x++) {
-        const lo = v.getUint32(at, true) + start,
-          hi = v.getUint32(at + 4, true) + start;
+      // Each run table is disjoint and sorted by the streaming encoder.
+      // Pass only runs touching this slice, retaining their absolute bounds.
+      const rows = [], width = i === 2 ? 12 : 8;
+      let left = 0, right = count;
+      while (left < right) {
+        const mid = (left + right) >>> 1;
+        if (v.getUint32(at + mid * width + 4, true) + start <= a)
+          left = mid + 1;
+        else right = mid;
+      }
+      for (let x = left; x < count; x++) {
+        const offset = at + x * width,
+          lo = v.getUint32(offset, true) + start;
+        if (lo >= b) break;
+        const hi = v.getUint32(offset + 4, true) + start;
         rows.push(
           i === 2
-            ? [lo, hi, String.fromCharCode(v.getUint32(at + 8, true))]
+            ? [lo, hi, String.fromCharCode(v.getUint32(offset + 8, true))]
             : [lo, hi],
         );
-        at += i === 2 ? 12 : 8;
       }
+      at += count * width;
       return rows;
     });
     return {
