@@ -1,0 +1,93 @@
+{
+  "synthetic": true,
+  "runtime": "v24.22.3",
+  "cache_limit_bytes": 4194304,
+  "results": [
+    {
+      "bases": 1048576,
+      "gzip_bytes": 1575,
+      "load": {
+        "gzip_scans": 1,
+        "fasta_parse_ms": 57.55946899999998,
+        "file_read_wait_ms": 4.202924999999997,
+        "file_bytes_read": 1575,
+        "fingerprint_ms": 0.950648000000001,
+        "decompression_pipeline_wait_ms": 6.19569900000003,
+        "load_total_ms": 86.006123
+      },
+      "runs": [
+        {
+          "bases": 1048576,
+          "wall_ms": 0.284206999999995,
+          "metrics": {
+            "gzip_scans": 0,
+            "fasta_parse_ms": 0,
+            "file_read_wait_ms": 0,
+            "file_bytes_read": 0,
+            "fingerprint_ms": 0,
+            "decompression_pipeline_wait_ms": 0,
+            "load_total_ms": 0,
+            "sequence_cache_hit_bases": 1048576
+          }
+        },
+        {
+          "bases": 1048576,
+          "wall_ms": 0.05059599999999875,
+          "metrics": {
+            "gzip_scans": 0,
+            "fasta_parse_ms": 0,
+            "file_read_wait_ms": 0,
+            "file_bytes_read": 0,
+            "fingerprint_ms": 0,
+            "decompression_pipeline_wait_ms": 0,
+            "load_total_ms": 0,
+            "sequence_cache_hit_bases": 1048576
+          }
+        }
+      ],
+      "cache_bytes": 1048576
+    },
+    {
+      "bases": 8388608,
+      "gzip_bytes": 12256,
+      "load": {
+        "gzip_scans": 1,
+        "fasta_parse_ms": 310.68399100000056,
+        "file_read_wait_ms": 0.1841359999999952,
+        "file_bytes_read": 12256,
+        "fingerprint_ms": 2.9437429999999836,
+        "decompression_pipeline_wait_ms": 10.258292999999384,
+        "load_total_ms": 460.12626600000004
+      },
+      "runs": [
+        {
+          "bases": 8388608,
+          "wall_ms": 391.210112,
+          "metrics": {
+            "gzip_scans": 1,
+            "fasta_parse_ms": 349.4113369999982,
+            "file_read_wait_ms": 6.726085999999896,
+            "file_bytes_read": 12256,
+            "fingerprint_ms": 0,
+            "decompression_pipeline_wait_ms": 38.379569999999035,
+            "load_total_ms": 0
+          }
+        },
+        {
+          "bases": 8388608,
+          "wall_ms": 409.34319300000016,
+          "metrics": {
+            "gzip_scans": 1,
+            "fasta_parse_ms": 371.0500749999967,
+            "file_read_wait_ms": 0.5387599999999111,
+            "file_bytes_read": 12256,
+            "fingerprint_ms": 0,
+            "decompression_pipeline_wait_ms": 35.78652899999952,
+            "load_total_ms": 0
+          }
+        }
+      ],
+      "cache_bytes": 4194304
+    }
+  ]
+}

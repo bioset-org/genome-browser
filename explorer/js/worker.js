@@ -16,6 +16,17 @@ function taskFor(id) {
 }
 async function handle(method, args, task) {
   switch (method) {
+    case "rename": {
+      const source = service.source(args.id);
+      Explorer.assert(
+        typeof args.name === "string" &&
+          args.name.trim().length > 0 &&
+          args.name.length <= 240,
+        "Dataset display name must contain 1–240 characters",
+      );
+      source.name = args.name.trim();
+      return source.descriptor();
+    }
     case "load":
       return service.load(args, task);
     case "annotate":
@@ -87,7 +98,9 @@ onmessage = ({ data }) => {
     service.active = task;
     try {
       task.signal.throwIfAborted();
+      task.progress({ phase: "Preparing data" });
       const value = await handle(data.method, data.args, task);
+      task.progress({ phase: "Preparing results" });
       task.signal.throwIfAborted();
       postMessage({ type: "response", id: data.id, value });
     } catch (error) {

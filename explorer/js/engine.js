@@ -80,14 +80,21 @@
       m.onMatch = c.onMatch || null;
       m.onWindow = c.onWindow || null;
     }
-    feed(block) {
+    feed(block, metrics) {
       const m = this.m;
+      const started = performance.now();
+      let compute = 0;
+      const feed = (p, n) => {
+        const at = performance.now();
+        this.check(m._kcw_feed(this.ptr, p, n));
+        compute += performance.now() - at;
+      };
       if (block.packed) {
         KmeromicsAdapter.withTwoBit(
           m,
           block,
           this.c.memoryBytes - this.memory,
-          (p, n) => this.check(m._kcw_feed(this.ptr, p, n)),
+          (p, n) => feed(p, n),
         );
       } else {
         const bytes = block.bytes;
@@ -98,8 +105,14 @@
           E.assert(this.input, "Core input buffer allocation failed");
         }
         m.HEAPU8.set(bytes, this.input);
-        this.check(m._kcw_feed(this.ptr, this.input, bytes.length));
+        feed(this.input, bytes.length);
       }
+      E.addTiming(metrics, "wasm_feed_ms", compute);
+      E.addTiming(
+        metrics,
+        "wasm_input_prepare_ms",
+        performance.now() - started - compute,
+      );
     }
     check(e) {
       E.assert(!e, "Core execution error " + e);
@@ -173,7 +186,7 @@
           spec.name,
           spec.assembly,
         ).init(task.signal, task.progress);
-      } else source = await new E.CompactSource(spec).init();
+      } else source = await new E.CompactSource(spec).init(task.signal);
       if (this.sources.has(source.id))
         return this.sources.get(source.id).descriptor();
       E.assert(
@@ -256,6 +269,10 @@
       return found[0].id;
     }
     async mask(source, c, range, task) {
+      task.progress({
+        phase: "Preparing structural masks",
+        record: range.record.key,
+      });
       const ast = E.parseExpression(c.expression),
         key =
           source.fingerprint +
@@ -352,6 +369,7 @@
         reference_fingerprint: source.referenceFingerprint,
         assembly: source.assembly,
         source_name: source.name,
+        source_file: source.file?.name || source.spec?.file?.name || null,
         source_kind: source.kind,
         source_hashes: source.manifest?.source_hashes || source.annotationFiles,
         coordinate_system: "zero-based-half-open",
@@ -582,15 +600,22 @@
           );
           session.ownMask = mask.ephemeral;
           task.timings.prepare_ms += performance.now() - t;
+          task.progress({
+            phase: "Reading sequence / preparing calculation",
+            done,
+            total,
+            record: range.record.key,
+          });
           let position = range.start;
           for await (const block of source.chunks(
             range.record.key,
             range.start,
             range.end,
             task.signal,
+            task,
           )) {
             const at = performance.now();
-            session.feed(block);
+            session.feed(block, task.timings);
             task.timings.compute_ms += performance.now() - at;
             position += block.length ?? block.bytes.length;
             done += block.length ?? block.bytes.length;

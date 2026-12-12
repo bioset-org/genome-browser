@@ -1,12 +1,15 @@
 # Kmeromics Explorer
 
-Working preliminary analytical application (`0.2.1-preview`) on the
+Working preliminary analytical application (`0.2.2-preview`) on the
 `explorer-phase2` branch. The existing Genome Browser, builders, scientific
 packages and main branch remain unchanged. See the complete
 [implementation and scientific limitations report](../docs/kmeromics-explorer-phase2.md).
 
 See the [Phase 2E interface report](../docs/kmeromics-explorer-phase2e.md) for
 chart rules, adaptive-layout verification and controlled Apache update commands.
+
+See the [0.2.2 loading and operation-feedback report](../docs/kmeromics-explorer-0.2.2.md)
+for progress, cancellation, performance diagnostics and update instructions.
 
 ## Open the application
 
@@ -110,7 +113,7 @@ The archive includes `deployment/apache-explorer.conf` and a checksum-verifying
 
 ```sh
 python explorer/tools/package.py \
-  --output /path/outside/git/kmeromics-explorer-0.2.1-phase2e.zip
+  --output /path/outside/git/kmeromics-explorer-0.2.2-preview.zip
 ```
 
 The application-only archive includes generated Worker/map assets, original

@@ -2,28 +2,78 @@
 "use strict";
 ((E) => {
   E.CHUNK = 65536;
-  E.fileStream = (file, hash) => {
-    let stream = file.stream();
-    if (hash)
-      stream = stream.pipeThrough(
-        new TransformStream({
-          transform(chunk, c) {
-            hash.update(chunk);
-            c.enqueue(chunk);
-          },
-        }),
-      );
+  E.addTiming = (metrics, key, amount) => {
+    if (metrics) metrics[key] = (metrics[key] || 0) + amount;
+  };
+  E.fileStream = (file, hash, { metrics, progress, signal } = {}) => {
+    const input = file.stream().getReader();
+    let read = 0,
+      last = -Infinity;
+    const abort = () => {
+      input.cancel().catch(() => {});
+    };
+    signal?.addEventListener("abort", abort, { once: true });
+    let stream = new ReadableStream(
+      {
+        async pull(controller) {
+          try {
+            signal?.throwIfAborted();
+            const before = performance.now();
+            const { value, done } = await input.read();
+            E.addTiming(
+              metrics,
+              "file_read_wait_ms",
+              performance.now() - before,
+            );
+            signal?.throwIfAborted();
+            if (done) {
+              signal?.removeEventListener("abort", abort);
+              controller.close();
+              return;
+            }
+            read += value.length;
+            E.addTiming(metrics, "file_bytes_read", value.length);
+            if (hash) {
+              const at = performance.now();
+              hash.update(value);
+              E.addTiming(metrics, "fingerprint_ms", performance.now() - at);
+            }
+            if (performance.now() - last > 100) {
+              progress?.({
+                phase: /\.gz$/i.test(file.name)
+                  ? "Reading file / decompressing (compressed input bytes)"
+                  : "Reading file (input bytes)",
+                done: read,
+                total: file.size,
+                unit: "bytes",
+              });
+              last = performance.now();
+            }
+            controller.enqueue(value);
+          } catch (error) {
+            signal?.removeEventListener("abort", abort);
+            controller.error(error);
+          }
+        },
+        async cancel() {
+          signal?.removeEventListener("abort", abort);
+          await input.cancel();
+        },
+      },
+      { highWaterMark: 0 },
+    );
     if (/\.gz$/i.test(file.name)) {
       E.assert(
         globalThis.DecompressionStream,
         "FASTA.gz needs DecompressionStream support",
       );
+      E.addTiming(metrics, "gzip_scans", 1);
       stream = stream.pipeThrough(new DecompressionStream("gzip"));
     }
     return stream;
   };
   E.lines = async function* (file, signal, hash) {
-    const reader = E.fileStream(file, hash).getReader(),
+    const reader = E.fileStream(file, hash, { signal }).getReader(),
       decoder = new TextDecoder();
     let tail = "";
     try {
@@ -46,8 +96,25 @@
       await reader.cancel();
     }
   };
-  E.scanFasta = async function* (file, { signal, hash, onAnchor } = {}) {
-    const reader = E.fileStream(file, hash).getReader();
+  E.scanFasta = async function* (
+    file,
+    { signal, hash, onAnchor, metrics, progress } = {},
+  ) {
+    const reader = E.fileStream(file, hash, {
+      signal,
+      metrics,
+      progress,
+    }).getReader();
+    const abort = () => {
+      reader.cancel().catch(() => {});
+    };
+    signal?.addEventListener("abort", abort, { once: true });
+    let parseAt = performance.now();
+    function* emit(event) {
+      E.addTiming(metrics, "fasta_parse_ms", performance.now() - parseAt);
+      yield event;
+      parseAt = performance.now();
+    }
     let header = null,
       record = null,
       lineStart = true,
@@ -70,7 +137,18 @@
     try {
       for (;;) {
         signal?.throwIfAborted();
+        E.addTiming(metrics, "fasta_parse_ms", performance.now() - parseAt);
+        const beforeRead = performance.now();
         const { value, done } = await reader.read();
+        E.addTiming(
+          metrics,
+          /\.gz$/i.test(file.name)
+            ? "decompression_pipeline_wait_ms"
+            : "sequence_read_wait_ms",
+          performance.now() - beforeRead,
+        );
+        parseAt = performance.now();
+        signal?.throwIfAborted();
         if (done) break;
         for (let i = 0; i < value.length; i++) {
           const c = value[i],
@@ -87,7 +165,7 @@
               lastAnchor = -Infinity;
               header = null;
               lineStart = true;
-              yield { type: "record", ...record };
+              yield* emit({ type: "record", ...record });
             } else {
               E.assert(header.length < 65536, "FASTA header exceeds 64 KiB");
               header.push(c);
@@ -95,14 +173,14 @@
             continue;
           }
           if (c === 62 && lineStart) {
-            if (used) yield flush();
+            if (used) yield* emit(flush());
             if (record)
-              yield {
+              yield* emit({
                 type: "end",
                 record: record.id,
                 length: position,
                 byteEnd: byte,
-              };
+              });
             header = [];
             continue;
           }
@@ -127,7 +205,7 @@
             Number.isSafeInteger(position),
             "Sequence exceeds safe browser offsets",
           );
-          if (used === buffer.length) yield flush();
+          if (used === buffer.length) yield* emit(flush());
         }
         offset += value.length;
       }
@@ -137,17 +215,18 @@
         E.assert(id, "Empty FASTA identifier");
         record = { id, header: full, byteStart: offset };
         position = 0;
-        yield { type: "record", ...record };
+        yield* emit({ type: "record", ...record });
       }
-      if (used) yield flush();
+      if (used) yield* emit(flush());
       if (record)
-        yield {
+        yield* emit({
           type: "end",
           record: record.id,
           length: position,
           byteEnd: offset,
-        };
+        });
     } finally {
+      signal?.removeEventListener("abort", abort);
       await reader.cancel();
     }
   };
@@ -164,8 +243,11 @@
       this.annotationFiles = [];
       this.cache = new Map();
       this.cacheBytes = 0;
+      this.diagnostics = {};
     }
     async init(signal, progress = () => {}) {
+      const started = performance.now();
+      progress({ phase: "Reading file / preparing FASTA" });
       const hash = new E.SHA256(),
         anchors = new Map();
       let record = null,
@@ -174,6 +256,8 @@
       for await (const event of E.scanFasta(this.file, {
         signal,
         hash,
+        metrics: this.diagnostics,
+        progress,
         onAnchor: (id, base, offset) => anchors.get(id)?.push({ base, offset }),
       })) {
         if (event.type === "record") {
@@ -211,14 +295,19 @@
           );
         }
         if (event.type === "data") {
+          if (/\.gz$/i.test(this.file.name))
+            this.remember("user|" + event.record, event.start, event.bytes);
           progress({
-            phase: "Indexing FASTA metadata",
+            phase: "Processing FASTA / identifying sequences",
+            record: event.record,
             bases: total + event.start + event.bytes.length,
           });
           await E.tick();
         }
       }
       E.assert(this.records.length, "No FASTA records");
+      progress({ phase: "Preparing dataset" });
+      this.diagnostics.load_total_ms = performance.now() - started;
       this.referenceFingerprint = hash.digest();
       this.fingerprint = E.hashText(
         E.stable({
@@ -239,17 +328,63 @@
         assembly: this.assembly,
         fingerprint: this.fingerprint,
         referenceFingerprint: this.referenceFingerprint,
+        originalFileName: this.file.name,
         records: this.records.map(({ anchors, byteEnd, ...r }) => r),
         categories: [...this.categories.values()].map(
           ({ elements, ...c }) => c,
         ),
         annotationFiles: this.annotationFiles,
         residentBytes: this.residentBytes,
+        diagnostics: { ...this.diagnostics },
       };
     }
-    async *chunks(key, a, b, signal) {
+    remember(key, start, input) {
+      const id = key + "/" + start;
+      if (this.cache.has(id)) this.cacheBytes -= this.cache.get(id).length;
+      this.cache.delete(id);
+      const bytes =
+        input.byteLength === input.buffer.byteLength ? input : input.slice();
+      while (this.cacheBytes + bytes.length > 4 * 1048576 && this.cache.size) {
+        const first = this.cache.keys().next().value;
+        this.cacheBytes -= this.cache.get(first).length;
+        this.cache.delete(first);
+      }
+      this.cache.set(id, bytes);
+      this.cacheBytes += bytes.length;
+    }
+    async *chunks(key, a, b, signal, operation = {}) {
       if (/\.gz$/i.test(this.file.name)) {
-        yield* this.uncachedChunks(key, a, b, signal);
+        const record = this.records.find((r) => r.key === key);
+        E.assert(
+          record && 0 <= a && a <= b && b <= record.length,
+          "Invalid FASTA range",
+        );
+        let cached = true;
+        for (let x = Math.floor(a / E.CHUNK) * E.CHUNK; x < b; x += E.CHUNK)
+          if (!this.cache.has(key + "/" + x)) {
+            cached = false;
+            break;
+          }
+        if (!cached) {
+          yield* this.uncachedChunks(key, a, b, signal, operation);
+          return;
+        }
+        operation.progress?.({ phase: "Reading cached sequence", record: key });
+        for (let x = Math.floor(a / E.CHUNK) * E.CHUNK; x < b; x += E.CHUNK) {
+          signal?.throwIfAborted();
+          const id = key + "/" + x,
+            bytes = this.cache.get(id);
+          this.cache.delete(id);
+          this.cache.set(id, bytes);
+          const lo = Math.max(0, a - x),
+            hi = Math.min(bytes.length, b - x);
+          E.addTiming(
+            operation.timings || this.diagnostics,
+            "sequence_cache_hit_bases",
+            hi - lo,
+          );
+          yield { start: x + lo, bytes: bytes.subarray(lo, hi) };
+        }
         return;
       }
       const record = this.records.find((r) => r.key === key);
@@ -276,6 +411,7 @@
             start,
             end,
             signal,
+            operation,
           ))
             bytes.set(block.bytes, block.start - start);
           while (
@@ -294,7 +430,7 @@
         yield { start: lo, bytes: bytes.subarray(lo - start, hi - start) };
       }
     }
-    async *uncachedChunks(key, a, b, signal) {
+    async *uncachedChunks(key, a, b, signal, operation = {}) {
       const record = this.records.find((r) => r.key === key);
       E.assert(
         record && 0 <= a && a <= b && b <= record.length,
@@ -302,8 +438,13 @@
       );
       if (a === b) return;
       if (/\.gz$/i.test(this.file.name)) {
-        for await (const e of E.scanFasta(this.file, { signal })) {
+        for await (const e of E.scanFasta(this.file, {
+          signal,
+          metrics: operation.timings || this.diagnostics,
+          progress: operation.progress,
+        })) {
           if (e.type !== "data" || e.record !== record.id) continue;
+          this.remember(key, e.start, e.bytes);
           const lo = Math.max(0, a - e.start),
             hi = Math.min(e.bytes.length, b - e.start);
           if (lo < hi)
@@ -321,10 +462,16 @@
       }
       const anchor = record.anchors[Math.max(0, lo - 1)];
       E.assert(anchor, "Missing FASTA range checkpoint");
-      const reader = this.file
-        .slice(anchor.offset, record.byteEnd)
-        .stream()
-        .getReader();
+      operation.progress?.({ phase: "Reading sequence", record: key });
+      const reader = E.fileStream(
+        this.file.slice(anchor.offset, record.byteEnd),
+        null,
+        { signal, metrics: operation.timings },
+      ).getReader();
+      const abort = () => {
+        reader.cancel().catch(() => {});
+      };
+      signal?.addEventListener("abort", abort, { once: true });
       let position = anchor.base,
         out = new Uint8Array(E.CHUNK),
         n = 0,
@@ -332,7 +479,14 @@
       try {
         while (position < b) {
           signal?.throwIfAborted();
+          const at = performance.now();
           const { value, done } = await reader.read();
+          E.addTiming(
+            operation.timings,
+            "sequence_read_wait_ms",
+            performance.now() - at,
+          );
+          signal?.throwIfAborted();
           if (done) break;
           for (const c of value) {
             if (c === 10 || c === 13 || c === 32 || c === 9) continue;
@@ -352,6 +506,7 @@
         if (n) yield { start, bytes: out.subarray(0, n) };
         E.assert(position >= b, "Truncated FASTA range");
       } finally {
+        signal?.removeEventListener("abort", abort);
         await reader.cancel();
       }
     }
@@ -415,9 +570,10 @@
       this.residentBytes = 0;
       this.references = new Map();
     }
-    async init() {
+    async init(signal) {
+      signal?.throwIfAborted();
       this.source = await E.makePackageSource(this.spec);
-      const raw = await this.source.read("manifest.json");
+      const raw = await this.source.read("manifest.json", signal);
       this.fingerprint = E.hashText(raw);
       this.referenceFingerprint = this.fingerprint;
       const parsed = JSON.parse(raw),
@@ -435,7 +591,8 @@
         cache = new Map();
       let bytes = 0;
       this.source = {
-        read: (...a) => original.read(...a),
+        read: (path, requestSignal) =>
+          original.read(path, requestSignal || signal),
         bytes: async (path, a, b, signal) => {
           if (a === undefined || !lengths.has(path))
             return original.bytes(path, a, b, signal);
@@ -554,7 +711,11 @@
         sourceHashes: this.manifest.source_hashes,
       };
     }
-    async *chunks(key, a, b, signal) {
+    async *chunks(key, a, b, signal, operation = {}) {
+      operation.progress?.({
+        phase: "Reading packed reference / decoding requested blocks",
+        record: key,
+      });
       const r = this.records.find((r) => r.key === key);
       E.assert(
         r && E.complete(r.available, a, b),

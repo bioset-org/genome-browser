@@ -53,7 +53,13 @@
         promise = new Promise((resolve, reject) =>
           this.pending.set(id, { resolve, reject, ...options }),
         );
-      this.worker.postMessage({ type: "request", id, method, args });
+      try {
+        options.started?.(id);
+        this.worker.postMessage({ type: "request", id, method, args });
+      } catch (error) {
+        this.pending.get(id)?.reject(error);
+        this.pending.delete(id);
+      }
       return { id, promise };
     }
     call(method, args = {}, options = {}) {

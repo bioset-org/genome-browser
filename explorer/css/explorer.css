@@ -1298,3 +1298,66 @@ td .actions {
 .oe-chart .stat strong {
   font-size: 17px;
 }
+
+/* Foreground work remains visible without taking over page scrolling. */
+.statusbar.operation-active {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 500;
+  background: #f0f6f3;
+  border-top: 2px solid #397765;
+  box-shadow: 0 -2px 12px #1232;
+  padding: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.statusbar.operation-active #status {
+  flex: 1 1 230px;
+  overflow-wrap: anywhere;
+}
+.statusbar.operation-active progress {
+  width: min(100%, 230px);
+}
+.operation-feedback {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+#elapsed {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#research-summary {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: normal;
+}
+#research-summary > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#scope-summary {
+  font-weight: 650;
+}
+body:has(.operation-active) {
+  padding-bottom: 150px;
+}
+
+.cards .stat {
+  min-width: 0;
+}
+.cards .stat strong {
+  overflow-wrap: anywhere;
+  font-size: clamp(16px, 3vw, 25px);
+}
+
+.page-head > .operation-feedback,
+.toolbar > .operation-feedback {
+  flex-basis: 100%;
+}

@@ -49,6 +49,7 @@
       masks = [];
     let count = 0;
     for (const range of ranges) {
+      const recordStartCount = count;
       const structural = await this.mask(source, c, range, task),
         objects = await source.objects(
           category,
@@ -91,9 +92,10 @@
             a,
             b,
             task.signal,
+            task,
           )) {
             const t = performance.now();
-            job.feed(block);
+            job.feed(block, task.timings);
             task.timings.compute_ms += performance.now() - t;
             await E.tick();
             task.signal.throwIfAborted();
@@ -130,9 +132,11 @@
           mask.free();
         }
         task.progress({
-          phase: "Analyzing individual elements",
-          done: ++count,
+          phase: "Analyzing individual elements (current chromosome)",
+          done: ++count - recordStartCount,
           total: objects.length,
+          unit: "elements",
+          record: range.record.key,
         });
         await E.tick();
       }

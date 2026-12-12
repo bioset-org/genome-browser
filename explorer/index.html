@@ -84,7 +84,8 @@
     <div class="statusbar" role="status">
       <span id="status">Choose a data source to begin.</span
       ><progress id="progress" value="0" max="1" hidden></progress
-      ><button id="cancel" disabled>Cancel</button>
+      ><span id="elapsed"></span
+      ><button id="cancel" hidden disabled>Cancel</button>
     </div>
     <div id="research" hidden>
       <div class="research-bar">
@@ -96,8 +97,13 @@
           <section class="context-panel">
             <div class="scope-row">
               <label>Dataset<select id="dataset-select"></select></label>
+              <label
+                >Dataset display name<input
+                  id="dataset-name"
+                  maxlength="240" /></label
+              ><button id="rename-dataset">Rename dataset</button>
               <details class="record-picker">
-                <summary id="scope-summary">Sequences</summary>
+                <summary id="scope-summary">Chromosomes / Sequences</summary>
                 <div class="record-actions">
                   <button id="select-all">All</button
                   ><button id="select-none">None</button
@@ -181,6 +187,18 @@
                 >
               </div>
             </details>
+            <details id="performance-details">
+              <summary>Technical details · performance</summary>
+              <p>
+                Read waits and decompression pipeline waits overlap. They are
+                not separate CPU times. Results retain exact scientific
+                counters.
+              </p>
+              <pre id="performance-log">No completed operation yet.</pre>
+              <button id="export-diagnostics">
+                Export performance diagnostics
+              </button>
+            </details>
             <details id="filters">
               <summary>
                 Structural filters <span id="filter-summary">ALL</span>
@@ -248,7 +266,7 @@ ALL</textarea
       <main id="content"></main>
     </div>
     <footer>
-      Preview 0.2.1 · Core 0.1.0 · Zero-based half-open coordinates · No
+      Preview 0.2.2 · Core 0.1.0 · Zero-based half-open coordinates · No
       sequence uploads · GC is a supplementary composition statistic
     </footer>
     <div id="part-download" role="dialog" hidden></div>

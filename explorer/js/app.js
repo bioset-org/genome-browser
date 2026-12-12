@@ -78,33 +78,166 @@
   const source = () => S.sources.get(S.context?.sourceId),
     signature = (type) => E.signature(S.context, type),
     result = (type) => (S.context ? S.results.get(signature(type)) : null);
+  let operation = null;
+  function inlineMessage(text, error = false) {
+    const active = document.activeElement;
+    const parent =
+      active?.closest("article, .panel, .page-head, .toolbar, section, main") ||
+      ($("source-panel").hidden ? $("content") : $("source-panel"));
+    let el = parent.querySelector(":scope > .operation-feedback");
+    if (!el) {
+      el = node("p", undefined, "operation-feedback");
+      el.setAttribute("role", "status");
+      parent.append(el);
+    }
+    el.textContent = text;
+    el.style.color = error ? "#944128" : "";
+    return el;
+  }
   function status(text, error = false) {
     $("status").textContent = text;
     $("status").style.color = error ? "#944128" : "";
+    if (error) inlineMessage(text, true);
+  }
+  function beginOperation(id, label, foreground = true) {
+    const feedback = inlineMessage(label);
+    const button = foreground
+      ? document.activeElement?.closest("button")
+      : null;
+    operation = {
+      id,
+      started: performance.now(),
+      feedback,
+      button,
+      foreground,
+    };
+    S.currentTask = id;
+    if (button) button.disabled = true;
+    $("cancel").hidden = false;
+    $("cancel").disabled = false;
+    $("progress").hidden = false;
+    $("progress").removeAttribute("value");
+    $("status").closest(".statusbar").classList.add("operation-active");
+    status(label);
+    const elapsed = () =>
+      ($("elapsed").textContent =
+        ((performance.now() - operation.started) / 1000).toFixed(1) +
+        " s elapsed");
+    elapsed();
+    operation.timer = setInterval(elapsed, 250);
+  }
+  function endOperation(id, error) {
+    if (operation?.id !== id) return;
+    clearInterval(operation.timer);
+    $("elapsed").textContent =
+      ((performance.now() - operation.started) / 1000).toFixed(1) +
+      " s elapsed";
+    if (operation.button) operation.button.disabled = false;
+    operation.feedback.textContent = error
+      ? error.cancelled || error.name === "AbortError"
+        ? "Operation cancelled."
+        : error.message
+      : "Operation completed.";
+    operation = null;
+    S.currentTask = null;
+    $("cancel").hidden = true;
+    $("cancel").disabled = true;
+    $("progress").hidden = true;
+    $("status").closest(".statusbar").classList.remove("operation-active");
   }
   function progress(value) {
+    if (!operation || operation.cancelling) return;
     $("progress").hidden = false;
-    $("progress").value = value.total ? value.done / value.total : 0;
-    status(
-      (value.phase.startsWith("Paging")
-        ? "Updating result view"
-        : value.phase) +
-        (value.record ? " · " + value.record : "") +
-        (value.total ? ` · ${fmt(value.done)} / ${fmt(value.total)}` : ""),
-    );
+    const known =
+      Number.isFinite(value.total) &&
+      value.total > 0 &&
+      Number.isFinite(value.done);
+    if (known) $("progress").value = Math.min(1, value.done / value.total);
+    else $("progress").removeAttribute("value");
+    const text =
+      (value.phase || "Processing") +
+      (value.record ? " · " + value.record : "") +
+      (known
+        ? ` · ${((100 * value.done) / value.total).toFixed(1)}% · ${fmt(value.done)} / ${fmt(value.total)} ${value.unit || "bp"}`
+        : "") +
+      (value.bases !== undefined ? ` · ${fmt(value.bases)} bp processed` : "");
+    status(text);
+    operation.feedback.textContent = text;
   }
   async function request(method, args, options = {}) {
-    const q = client.request(method, args, { progress, ...options });
-    S.currentTask = q.id;
-    $("cancel").disabled = false;
+    const foreground = [
+      "load",
+      "annotate",
+      "run",
+      "elements",
+      "comparison",
+    ].includes(method);
+    if (foreground && operation && !operation.foreground) {
+      client.cancel(operation.id);
+      endOperation(
+        operation.id,
+        new DOMException("Result view superseded", "AbortError"),
+      );
+    }
+    if (foreground && operation)
+      throw Error("An operation is already running. Wait or cancel it first.");
+    // Result paging must not steal cancellation from an active scientific task.
+    const q = client.request(method, args, {
+      ...options,
+      started: (id) => {
+        if (foreground)
+          beginOperation(
+            id,
+            method === "load"
+              ? "Reading file · preparing data…"
+              : "Preparing data…",
+          );
+        options.started?.(id);
+      },
+      progress: (value) => {
+        if (operation?.id === q.id) progress(value);
+        options.progress?.(value);
+      },
+    });
+    const viewTimer =
+      method === "spectrumView"
+        ? setTimeout(() => {
+            if (!operation)
+              beginOperation(q.id, "Preparing result view…", false);
+          }, 150)
+        : null;
     try {
-      return await q.promise;
-    } finally {
-      if (S.currentTask === q.id) {
-        S.currentTask = null;
-        $("cancel").disabled = true;
-        $("progress").hidden = true;
+      const value = await q.promise;
+      if (foreground) {
+        const diagnostic = {
+          method,
+          worker_roundtrip_ms: performance.now() - operation.started,
+          cached_result: value?.cacheHit === true,
+          timings_origin: value?.cacheHit
+            ? "original computation (reused result)"
+            : "current operation",
+          timings: value?.metadata?.timings || value?.diagnostics || null,
+        };
+        S.lastOperation = diagnostic;
+        requestAnimationFrame(() => {
+          if (S.lastOperation === diagnostic) {
+            S.lastOperation.result_to_paint_ms = performance.now() - finished;
+            $("performance-log").textContent = JSON.stringify(
+              S.lastOperation,
+              null,
+              2,
+            );
+          }
+        });
       }
+      const finished = performance.now();
+      return value;
+    } catch (error) {
+      endOperation(q.id, error);
+      throw error;
+    } finally {
+      clearTimeout(viewTimer);
+      endOperation(q.id);
     }
   }
   function fail(error) {
@@ -289,8 +422,20 @@
               .slice(0, 2)
               .join(", ") +
             (c.records.length > 2 ? ` +${c.records.length - 2}` : "");
-    $("research-summary").textContent =
-      `${d.name} · ${records || "No sequences"}\nk = ${c.k} · ${c.words.join(", ") || "No selected words"} · ${c.expression}`;
+    const summary = $("research-summary");
+    summary.replaceChildren(
+      node(
+        "span",
+        d.name + " · " + (records || "No sequences"),
+        "dataset-summary",
+      ),
+      node(
+        "span",
+        `k = ${c.k} · ${c.words.join(", ") || "No selected words"} · ${c.expression}`,
+        "parameters-summary",
+      ),
+    );
+    summary.title = summary.textContent;
   }
   function mirrorSelects(root = document) {
     for (const select of root.querySelectorAll("select")) {
@@ -1334,6 +1479,11 @@
     return menu;
   }
   async function exportResult(args) {
+    if (operation)
+      return status(
+        "An operation is already running. Wait or cancel it first.",
+        true,
+      );
     try {
       const value = await E.exportFile(
         client,
@@ -1346,8 +1496,7 @@
           preferFile: true,
           progress,
           started: (id) => {
-            S.currentTask = id;
-            $("cancel").disabled = false;
+            beginOperation(id, "Preparing export…");
           },
           savePart: (name, blob) =>
             new Promise((resolve, reject) => {
@@ -1382,11 +1531,15 @@
     } catch (e) {
       fail(e);
     } finally {
-      $("cancel").disabled = true;
-      S.currentTask = null;
+      if (operation) endOperation(operation.id);
     }
   }
   async function load(spec) {
+    if (operation?.foreground)
+      return status(
+        "An operation is already running. Wait or cancel it first.",
+        true,
+      );
     const generation = ++S.loadGeneration;
     try {
       status("Reading source metadata…");
@@ -1426,14 +1579,21 @@
       S.page = "overview";
       syncControls();
       render();
+      window.scrollTo({ top: 0 });
       status(`${d.name} loaded · sequence content is lazy/streamed; no upload`);
     } catch (e) {
+      if (!e.cancelled && e.name !== "AbortError") {
+        const detail =
+          "Could not load " + (spec.file?.name || "dataset") + ": " + e.message;
+        e.message = detail;
+      }
       fail(e);
     }
   }
   function syncControls() {
     if (!S.context) return;
     const c = S.context;
+    $("dataset-name").value = source().name;
     $("dataset-select").replaceChildren();
     for (const d of S.sources.values()) {
       const o = node("option", d.name);
@@ -1471,7 +1631,7 @@
           ? [...S.context.records, r.key]
           : S.context.records.filter((k) => k !== r.key);
         $("scope-summary").textContent =
-          S.context.records.length + " sequences selected";
+          "Chromosomes / Sequences · " + S.context.records.length + " selected";
         changed();
       };
       l.append(
@@ -1484,7 +1644,7 @@
       list.append(l);
     }
     $("scope-summary").textContent =
-      S.context.records.length + " sequences selected";
+      "Chromosomes / Sequences · " + S.context.records.length + " selected";
   }
   function renderFilters() {
     const list = $("filter-categories"),
@@ -1602,6 +1762,7 @@
   }
   function render() {
     if (!S.context) return;
+    const renderStarted = performance.now();
     for (const details of $("content").querySelectorAll(
       "details[data-state-key]",
     ))
@@ -1639,6 +1800,8 @@
     }[S.page];
     page?.();
     modernize();
+    if (S.lastOperation && S.lastOperation.dom_render_ms === undefined)
+      S.lastOperation.dom_render_ms = performance.now() - renderStarted;
   }
   function overview() {
     const d = source(),
@@ -1801,6 +1964,10 @@
           "Import annotations",
           async () => {
             try {
+              E.assert(
+                files.files.length,
+                "Choose annotation files before importing",
+              );
               const options = {
                 bedCategory: category.value || "intervals",
                 aliases: alias.value.trim() ? JSON.parse(alias.value) : {},
@@ -2988,6 +3155,7 @@
   };
   $("load-http").onclick = () => {
     try {
+      E.assert($("package-url").value.trim(), "Enter a static package URL");
       const url = new URL($("package-url").value, location.href);
       E.assert(/^https?:$/.test(url.protocol), "HTTP package URL required");
       load({ kind: "http", url: url.href });
@@ -3009,11 +3177,43 @@
     });
   $("cancel").onclick = () => {
     if (S.currentTask) {
+      if (operation) operation.cancelling = true;
+      $("cancel").disabled = true;
       client.cancel(S.currentTask);
       S.partAbort?.();
       S.partAbort = null;
       $("part-download").hidden = true;
-      status("Cancelling bounded Worker task…");
+      status("Cancelling operation…");
+    }
+  };
+  $("export-diagnostics").onclick = () =>
+    E.download(
+      "explorer-performance.json",
+      new Blob(
+        [
+          JSON.stringify(
+            {
+              application_version: E.VERSION,
+              operation: S.lastOperation,
+              source_load: source()?.diagnostics,
+            },
+            null,
+            2,
+          ),
+        ],
+        { type: "application/json" },
+      ),
+    );
+  $("rename-dataset").onclick = async () => {
+    const name = $("dataset-name").value.trim();
+    if (!name) return status("Enter a dataset name", true);
+    try {
+      const d = await request("rename", { id: S.context.sourceId, name });
+      S.sources.set(d.id, d);
+      syncControls();
+      status("Dataset display name updated; scientific identity is unchanged.");
+    } catch (e) {
+      fail(e);
     }
   };
   $("dataset-select").onchange = () => {
