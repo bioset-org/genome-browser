@@ -1,0 +1,424 @@
+{
+  "application": "Kmeromics Explorer",
+  "version": "0.3.2-preview",
+  "baseline": "628271ca4402148c9d5354dddc6fbf5d8930e707",
+  "core_commit": "b42e491c6ea5d5abb6420c0087ac6297c87610b4",
+  "environment": "Cloud Linux Chromium; not physical Android",
+  "real_ath": {
+    "original_inputs": {
+      "ath.fna.gz": {
+        "bytes": 37482399,
+        "sha256": "a182f3c71662973dc636cacd7722588c9bbe3c8ea6ce62b1bae7dac940545d47"
+      },
+      "ath.gff.gz": {
+        "bytes": 22213077,
+        "sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f"
+      }
+    },
+    "study_population": "Full original genomic gene/pseudogene segments on five nuclear chromosomes; no transcripts duplicated, no CDS-only substitution",
+    "original_gff_scanned": true,
+    "browser_annotation_scope": "Unchanged gene/pseudogene rows on the five nuclear sequences; original all-category GFF import unchanged and previously validated in 0.3.1",
+    "browser_study_gff": {
+      "bytes": 2427698,
+      "sha256": "bf0d9952ab3254fba76fe304c6ac8df8f4946299ca91a57d815569057d58b0eb"
+    },
+    "browser_object_aggregates": {
+      "gene": {
+        "bases": [
+          19621560,
+          12537642,
+          13871199,
+          22165849
+        ],
+        "total_bp": 68196260,
+        "canonical_bp": 68196250,
+        "ambiguous_bp": 10,
+        "objects": 33056,
+        "by_reference": {
+          "user|NC_003070.9": {
+            "bases": [
+              5254071,
+              3347424,
+              3699195,
+              5928923
+            ],
+            "objects": 8771
+          },
+          "user|NC_003071.7": {
+            "bases": [
+              2996512,
+              1913505,
+              2110758,
+              3385175
+            ],
+            "objects": 5265
+          },
+          "user|NC_003074.8": {
+            "bases": [
+              3827642,
+              2470772,
+              2729952,
+              4324950
+            ],
+            "objects": 6544
+          },
+          "user|NC_003075.7": {
+            "bases": [
+              2999900,
+              1915654,
+              2123013,
+              3385602
+            ],
+            "objects": 5007
+          },
+          "user|NC_003076.8": {
+            "bases": [
+              4543435,
+              2890287,
+              3208281,
+              5141199
+            ],
+            "objects": 7469
+          }
+        },
+        "diagnostics": {
+          "unknown_orientation_objects": 0,
+          "unknown_orientation_preview": [],
+          "preview_limit": 100,
+          "population": "Independent biological objects; overlapping objects counted independently"
+        },
+        "elapsed_ms": 121488.29999999702
+      },
+      "pseudogene": {
+        "bases": [
+          3169235,
+          2006677,
+          2337773,
+          2996915
+        ],
+        "total_bp": 10511150,
+        "canonical_bp": 10510600,
+        "ambiguous_bp": 550,
+        "objects": 4843,
+        "by_reference": {
+          "user|NC_003070.9": {
+            "bases": [
+              590860,
+              378306,
+              432743,
+              563623
+            ],
+            "objects": 930
+          },
+          "user|NC_003071.7": {
+            "bases": [
+              671593,
+              416951,
+              495082,
+              638111
+            ],
+            "objects": 1047
+          },
+          "user|NC_003074.8": {
+            "bases": [
+              724673,
+              444848,
+              532636,
+              682073
+            ],
+            "objects": 1080
+          },
+          "user|NC_003075.7": {
+            "bases": [
+              540010,
+              350329,
+              398531,
+              502040
+            ],
+            "objects": 835
+          },
+          "user|NC_003076.8": {
+            "bases": [
+              642099,
+              416243,
+              478781,
+              611068
+            ],
+            "objects": 951
+          }
+        },
+        "diagnostics": {
+          "unknown_orientation_objects": 0,
+          "unknown_orientation_preview": [],
+          "preview_limit": 100,
+          "population": "Independent biological objects; overlapping objects counted independently"
+        },
+        "elapsed_ms": 11882.300000000745
+      }
+    },
+    "browser_union_stats": {
+      "start": null,
+      "end": null,
+      "length": "119146348",
+      "selected": "74359221",
+      "canonical": "74358661",
+      "ambiguous": "560",
+      "source_canonical": "118960141",
+      "source_ambiguous": "186207",
+      "bases": [
+        "21491704",
+        "13676807",
+        "15336736",
+        "23853414"
+      ],
+      "source_starts": "0",
+      "selected_starts": "0",
+      "matches_forward": "0",
+      "matches_reverse": "0",
+      "source_query_starts": "0",
+      "selected_query_starts": "0"
+    },
+    "browser_union_diagnostics": {
+      "population": "orientation-resolved genomic union",
+      "coordinates": "original reference, zero-based half-open",
+      "boundary_policy": "eligible start intervals derived independently before union; Core break between streams",
+      "composition": "unique oriented reference positions; opposing-strand overlaps excluded",
+      "diagnostics": [
+        {
+          "record": "user|NC_003070.9",
+          "unknown_orientation_objects": 0,
+          "unknown_orientation_preview": [],
+          "preview_limit": 100,
+          "overlap_policy": "Genomic union; compatible-strand starts counted once; opposing-strand overlaps are unknown",
+          "categories": [
+            "gene",
+            "pseudogene"
+          ],
+          "opposing_strand_overlap_bp": 563506,
+          "unknown_bp": 563506
+        },
+        {
+          "record": "user|NC_003071.7",
+          "unknown_orientation_objects": 0,
+          "unknown_orientation_preview": [],
+          "preview_limit": 100,
+          "overlap_policy": "Genomic union; compatible-strand starts counted once; opposing-strand overlaps are unknown",
+          "categories": [
+            "gene",
+            "pseudogene"
+          ],
+          "opposing_strand_overlap_bp": 359244,
+          "unknown_bp": 359244
+        },
+        {
+          "record": "user|NC_003074.8",
+          "unknown_orientation_objects": 0,
+          "unknown_orientation_preview": [],
+          "preview_limit": 100,
+          "overlap_policy": "Genomic union; compatible-strand starts counted once; opposing-strand overlaps are unknown",
+          "categories": [
+            "gene",
+            "pseudogene"
+          ],
+          "opposing_strand_overlap_bp": 404161,
+          "unknown_bp": 404161
+        },
+        {
+          "record": "user|NC_003075.7",
+          "unknown_orientation_objects": 0,
+          "unknown_orientation_preview": [],
+          "preview_limit": 100,
+          "overlap_policy": "Genomic union; compatible-strand starts counted once; opposing-strand overlaps are unknown",
+          "categories": [
+            "gene",
+            "pseudogene"
+          ],
+          "opposing_strand_overlap_bp": 295385,
+          "unknown_bp": 295385
+        },
+        {
+          "record": "user|NC_003076.8",
+          "unknown_orientation_objects": 0,
+          "unknown_orientation_preview": [],
+          "preview_limit": 100,
+          "overlap_policy": "Genomic union; compatible-strand starts counted once; opposing-strand overlaps are unknown",
+          "categories": [
+            "gene",
+            "pseudogene"
+          ],
+          "opposing_strand_overlap_bp": 402053,
+          "unknown_bp": 402053
+        }
+      ]
+    },
+    "browser_union_timings": {
+      "prepare_ms": 0,
+      "mask_ms": 0,
+      "compute_ms": 3967.200000271201,
+      "total_ms": 175673.09999999776,
+      "local_block_read_ms": 23360.89999991283,
+      "wasm_feed_ms": 5242.799999896437,
+      "wasm_input_prepare_ms": 2614.1000004522502,
+      "wasm_finish_ms": 0
+    },
+    "source_fingerprint": "3a5c530dff3ca25e3527b9b47a08b8d02732bc1b8aa35159a86d4d6a797cb51d",
+    "reference_fingerprint": "a182f3c71662973dc636cacd7722588c9bbe3c8ea6ce62b1bae7dac940545d47",
+    "independent_integer_counts_match": true,
+    "monograph_rounded_percent_match": true,
+    "annotation_import_timings": {
+      "gzip_scans": 1,
+      "file_read_wait_ms": 2,
+      "file_bytes_read": 2427698,
+      "max_file_read_chunk_bytes": 2031616,
+      "fingerprint_ms": 42.100000001490116,
+      "decompression_pipeline_wait_ms": 39.900000002235174,
+      "decoded_bytes": 11061340,
+      "annotation_reduce_ms": 4414.199999999255,
+      "total_ms": 6781.5
+    },
+    "integrity": {
+      "files": 2136,
+      "bytes": 40295918,
+      "passed": true
+    },
+    "full_workflow_ms": 344645.19999999925,
+    "full_measurement_scheduling_note": "Full five-chromosome validation completed before final interval-yield batching; scientific plan and Core algorithms unchanged. Final scheduled implementation independently rechecked on reopened chromosome 1.",
+    "final_chromosome_1": {
+      "record": "NC_003070.9",
+      "bases": [
+        "5482279",
+        "3485417",
+        "3890534",
+        "6126775"
+      ],
+      "wall_seconds": 9.55278838400045,
+      "timings": {
+        "prepare_ms": 0,
+        "mask_ms": 0,
+        "compute_ms": 956.6999998837709,
+        "total_ms": 9387.10000000149,
+        "local_block_read_ms": 4720.200000040233,
+        "wasm_feed_ms": 1373.2999998219311,
+        "wasm_input_prepare_ms": 642.2000000067055,
+        "wasm_finish_ms": 0.19999999925494194
+      },
+      "independent_match": true,
+      "mobile_desktop_page_overflow": false
+    },
+    "peak_memory_bytes": null,
+    "memory_note": "No reliable total browser/Worker RSS peak measured; admission/planning estimates are not RSS."
+  },
+  "tests": {
+    "existing_explorer_python": {
+      "passed": 18,
+      "seconds": 114.907
+    },
+    "new_http_offline_mobile_ui": {
+      "passed": 1,
+      "seconds": 2.859
+    },
+    "independent_core_oracle_cases": 144,
+    "feature_strand_start_oracle_k": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "node_suites": [
+      {
+        "test": "foundation",
+        "returncode": 0,
+        "stdout": "Foundation: hashes, masks, admission, FASTA checkpoints and annotation identities passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "engine",
+        "returncode": 0,
+        "stdout": "Engine: real pinned WASM, pooled records, masks, denominators, windows, search and cache passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "advanced",
+        "returncode": 0,
+        "stdout": "Advanced: annotation identity, overlapping unions, multipart CDS, comparison and backpressured exports passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "views",
+        "returncode": 0,
+        "stdout": "Views: immutable counts, complete censuses/ranks, histogram mass, canonical universe, absent/NA distinction, cached redraw and exact overlapping-window inspection passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "worker",
+        "returncode": 0,
+        "stdout": "Worker: cancellation after progress, clean rerun, scalar/SIMD parity and memory refusal passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "source_feedback",
+        "returncode": 0,
+        "stdout": "Source feedback: stage reporting, exact gzip cache ranges, 4 MiB bound, malformed files and blocked-read cancellation passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "local_codec",
+        "returncode": 0,
+        "stdout": "Local codec: 24 exact C-decoded ranges preserve IUPAC, case, padding and coordinates\n",
+        "stderr": ""
+      },
+      {
+        "test": "resource_ui",
+        "returncode": 0,
+        "stdout": "Resource/UI: absent words excluded only from Top, full spectrum retained, Core reclaimed and reinitialized without losing sources\n",
+        "stderr": ""
+      },
+      {
+        "test": "annotation_quality",
+        "returncode": 0,
+        "stdout": "Annotation QA: 22 format/truth fixtures; resilient/strict, original IDs, partial masks, WASM denominators, windows, ALL bypass and paged diagnostics passed\n",
+        "stderr": ""
+      },
+      {
+        "test": "feature_strand",
+        "returncode": 0,
+        "stdout": "Feature strand: union starts/composition, object overlaps, reverse chunk order, IUPAC, unknown/opposing strands, original hit coordinates, windows, iid and unsupported masks passed\n",
+        "stderr": ""
+      }
+    ],
+    "compact_feature_parity": {
+      "passed": true,
+      "modes": [
+        "folder",
+        "ZIP"
+      ],
+      "fixture": "Explicitly oriented synthetic Compact Schema 2 gene annotation; full legacy k1/k2/k3/k4/k6/k8/k10/k12 array parity retained"
+    },
+    "existing_genome_browser_regressions": {
+      "passed": 46,
+      "seconds": 13.728,
+      "note": "Initial concurrent validation profiles caused two reserve-guard refusals. Only disposable validation/tool files were reclaimed; unchanged guards and all 46 tests then passed."
+    },
+    "final_targeted": {
+      "passed": 9,
+      "seconds": 24.393
+    },
+    "new_feature_cancellation_and_clean_rerun": true
+  },
+  "limitations": [
+    "Physical Android 0.3.2 acceptance pending.",
+    "Union and independent-object compositions deliberately differ; diagnostics identify ambiguous orientation.",
+    "Multiple competing positive anchors require individual-object analysis; no direction is guessed.",
+    "Feature window evaluations capped at 10,000 and can be slower than forward-reference scanning.",
+    "Large temporary gzip random scans request My genomes preparation.",
+    "Historical monograph gene list/release and denominator not supplied; rounded agreement does not prove byte-identical historical inputs."
+  ]
+}

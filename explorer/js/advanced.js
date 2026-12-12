@@ -15,7 +15,10 @@
       base = c.expression || "ALL",
       merged = {
         ...c,
-        expression: `(${base}) AND ${JSON.stringify(category)}`,
+        expression:
+          c.strand === 4 && base === "ALL"
+            ? JSON.stringify(category)
+            : `(${base}) AND ${JSON.stringify(category)}`,
       };
     if (c.module.elements.mode === "pooled") {
       const r = await this.run(merged, "element-union", task),
@@ -47,6 +50,13 @@
     this.evict(admission.bytes, c.memoryMiB * 1048576);
     const rows = [],
       masks = [];
+    const orientationDiagnostics = {
+      unknown_orientation_objects: 0,
+      unknown_orientation_preview: [],
+      preview_limit: 100,
+      population:
+        "Independent biological objects; overlapping objects counted independently",
+    };
     let count = 0;
     for (const range of ranges) {
       const recordStartCount = count;
@@ -64,6 +74,18 @@
       );
       for (const object of objects) {
         task.signal.throwIfAborted();
+        if (c.strand === 4 && !E.featureOrientation(object)) {
+          orientationDiagnostics.unknown_orientation_objects++;
+          if (orientationDiagnostics.unknown_orientation_preview.length < 100)
+            orientationDiagnostics.unknown_orientation_preview.push({
+              id: object.scientificId || object.id,
+              record: object.record,
+              start: object.start,
+              end: object.end,
+              strand: object.strand,
+            });
+          continue;
+        }
         const spans = E.intersect(
             structural.spans,
             E.intersect(E.union(object.segments), [[range.start, range.end]]),
@@ -81,7 +103,8 @@
               start: a,
               end: b,
               k: c.k,
-              strand: c.strand,
+              strand:
+                c.strand === 4 ? (object.strand === "-" ? 1 : 0) : c.strand,
               words,
               memoryBytes: c.memoryMiB * 1048576,
             },
@@ -109,6 +132,10 @@
               structural.unknown,
               task,
             );
+          if (c.strand === 4 && object.strand === "-") {
+            stats.bases.reverse();
+            this.m.HEAPU64.set(stats.bases.map(BigInt), job.statsPtr / 8 + 8);
+          }
           const values = words.map((code, i) => {
             const n = this.m.HEAPU64[job.countsPtr / 8 + i];
             return {
@@ -146,7 +173,8 @@
           unit: "elements",
           record: range.record.key,
         });
-        await E.tick();
+        if (count % 32 === 0 || count - recordStartCount === objects.length)
+          await E.tick();
       }
       masks.push(structural.summary);
       if (structural.ephemeral) structural.handle?.free();
@@ -202,6 +230,15 @@
         words,
         memory: rows.length * (512 + words.length * 160),
       };
+    if (c.strand === 4) {
+      metadata.feature_strand = orientationDiagnostics;
+      metadata.annotation_quality = {
+        partial:
+          masks.some((m) => m.partial) ||
+          orientationDiagnostics.unknown_orientation_objects > 0,
+        masks,
+      };
+    }
     E.assert(
       result.memory < 64 * 1048576,
       "Element result exceeds 64 MiB allowance",

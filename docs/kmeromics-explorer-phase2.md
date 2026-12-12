@@ -364,3 +364,9 @@ trans-splicing/circular-coordinate diagnosis, full GFF3 import measurements,
 quality journals, three-valued masks, operation guards and compatibility notes.
 The unmasked reopened real ATH k4/k8/k10/k12 controls match the owner's values.
 This remains an application-only branch release, with no production deployment.
+
+### 0.3.2-preview: Feature strand (5′→3′)
+
+See [the orientation report](kmeromics-explorer-0.3.2.md) for object versus union
+semantics, original ATH gene+pseudogene reproduction, tests and owner-run update.
+Core, local/reference data formats, main and the deployed site remain unchanged.

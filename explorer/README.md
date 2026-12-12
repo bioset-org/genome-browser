@@ -153,3 +153,12 @@ Existing 0.3.0 local reference genomes reopen without FASTA reimport. See
 [the report](../docs/kmeromics-explorer-0.3.1.md),
 [Android checklist](../docs/android-test-0.3.1.md) and
 [owner-run update/rollback](../docs/explorer-update-0.3.1.md).
+
+## 0.3.2 feature orientation
+
+Strand mode now includes Feature strand (5′→3′). Independent objects retain
+overlapping contributions; coordinate unions exclude ambiguous orientation and
+preserve original coordinates and feature boundaries. See
+[the report](../docs/kmeromics-explorer-0.3.2.md),
+[Android checklist](../docs/android-test-0.3.2.md), and
+[owner-run update/rollback](../docs/explorer-update-0.3.2.md).

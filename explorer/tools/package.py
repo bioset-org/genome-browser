@@ -21,7 +21,7 @@ subprocess.run([sys.executable, str(ROOT/'explorer/tools/build.py')], check=True
 paths = []
 for directory in ['browser', 'explorer/css', 'explorer/js', 'explorer/vendor', 'explorer/build', 'docs/measurements']:
     paths.extend(f for f in (ROOT/directory).rglob('*') if f.is_file())
-paths.extend(ROOT/n for n in ['LICENSE', 'explorer/index.html', 'explorer/service-worker.js', 'explorer/README.md', 'docs/kmeromics-explorer-phase2.md', 'docs/explorer-preview.md', 'docs/explorer-apache-deployment.md', 'docs/kmeromics-explorer-phase2e.md', 'docs/kmeromics-explorer-0.2.2.md', 'docs/kmeromics-explorer-0.3.0.md', 'docs/kmeromics-local-storage.md', 'docs/android-test-0.3.0.md', 'docs/kmeromics-explorer-0.3.1.md', 'docs/android-test-0.3.1.md', 'docs/explorer-update-0.3.1.md'])
+paths.extend(ROOT/n for n in ['LICENSE', 'explorer/index.html', 'explorer/service-worker.js', 'explorer/README.md', 'docs/kmeromics-explorer-phase2.md', 'docs/explorer-preview.md', 'docs/explorer-apache-deployment.md', 'docs/kmeromics-explorer-phase2e.md', 'docs/kmeromics-explorer-0.2.2.md', 'docs/kmeromics-explorer-0.3.0.md', 'docs/kmeromics-local-storage.md', 'docs/android-test-0.3.0.md', 'docs/kmeromics-explorer-0.3.1.md', 'docs/android-test-0.3.1.md', 'docs/explorer-update-0.3.1.md', 'docs/kmeromics-explorer-0.3.2.md', 'docs/explorer-update-0.3.2.md', 'docs/android-test-0.3.2.md'])
 deploy = sorted((ROOT/'explorer/deploy').glob('*'))
 paths.extend(f for f in deploy if f.is_file() and f.suffix in {'.py','.conf'})
 def archive_name(f):

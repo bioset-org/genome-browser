@@ -125,6 +125,17 @@
         ranges = this.ranges(source, c);
       metadata = this.metadata(source, c, "sequence", ranges, task);
       await this.module();
+      if (c.strand === 4) {
+        metadata.feature_strand = {
+          population:
+            "Independent original feature segments, overlaps repeated; distinct from genomic-union tables",
+          orientation: "Annotation 5′→3′",
+          junctions: "Each segment is a separate FASTA record",
+        };
+        await this.featureFasta(source, c, ranges, task, write);
+        if (pending) await send(pending);
+        return { rows, bytes, metadata };
+      }
       for (const range of ranges) {
         const selected = await this.mask(source, c, range, task);
         for (const [a, b] of selected.spans) {
@@ -200,7 +211,15 @@
         fields =
           format === "bed"
             ? ["chromosome", "start", "end", "name", "score", "strand"]
-            : ["record", "start", "end", "orientation"];
+            : [
+                "record",
+                "start",
+                "end",
+                "orientation",
+                ...(r.metadata.feature_strand
+                  ? ["feature_orientation", "relative_orientation"]
+                  : []),
+              ];
       else if (kind === "distribution")
         fields = [
           "record",
@@ -354,45 +373,18 @@
         const c = r.metadata.context,
           source = this.source(c.sourceId),
           ranges = this.ranges(source, c);
-        for (const range of ranges) {
-          const mask = await this.mask(source, c, range, task);
-          let queue = [];
-          const query = c.module.search.query;
-          const job = new E.Session(
-            this,
-            {
-              start: range.start,
-              end: range.end,
-              k: 0,
-              strand: 0,
-              query,
-              bothStrands: c.module.search.bothStrands,
-              memoryBytes: c.memoryMiB * 1048576,
-              onMatch: (a, b, o) =>
-                queue.push({
-                  record: range.record.key,
-                  start: String(a),
-                  end: String(b),
-                  orientation: o,
-                }),
-            },
-            mask.handle,
-          );
-          try {
-            for await (const block of source.chunks(
-              range.record.key,
-              range.start,
-              range.end,
-              task.signal,
-            )) {
-              job.feed(block);
+        if (c.strand === 4) {
+          for (const plan of r.featurePlans) {
+            let queue = [];
+            const flush = async () => {
               for (const hit of queue) {
                 if (format === "bed")
                   await row({
-                    chromosome: range.record.id,
+                    chromosome: source.records.find((x) => x.key === hit.record)
+                      .id,
                     start: hit.start,
                     end: hit.end,
-                    name: query,
+                    name: c.module.search.query,
                     score: 0,
                     strand:
                       hit.orientation === -1
@@ -404,15 +396,79 @@
                 else await row(hit);
               }
               queue = [];
-              await E.tick();
-              task.signal.throwIfAborted();
-            }
-            job.finish();
-          } finally {
+            };
+            const { job } = await this.featureCalculate(
+              source,
+              c,
+              plan,
+              { k: 0, words: [], query: c.module.search.query },
+              task,
+              (hit) => queue.push(hit),
+              flush,
+            );
             job.free();
-            if (mask.ephemeral) mask.handle?.free();
+            await flush();
           }
-        }
+        } else
+          for (const range of ranges) {
+            const mask = await this.mask(source, c, range, task);
+            let queue = [];
+            const query = c.module.search.query;
+            const job = new E.Session(
+              this,
+              {
+                start: range.start,
+                end: range.end,
+                k: 0,
+                strand: 0,
+                query,
+                bothStrands: c.module.search.bothStrands,
+                memoryBytes: c.memoryMiB * 1048576,
+                onMatch: (a, b, o) =>
+                  queue.push({
+                    record: range.record.key,
+                    start: String(a),
+                    end: String(b),
+                    orientation: o,
+                  }),
+              },
+              mask.handle,
+            );
+            try {
+              for await (const block of source.chunks(
+                range.record.key,
+                range.start,
+                range.end,
+                task.signal,
+              )) {
+                job.feed(block);
+                for (const hit of queue) {
+                  if (format === "bed")
+                    await row({
+                      chromosome: range.record.id,
+                      start: hit.start,
+                      end: hit.end,
+                      name: query,
+                      score: 0,
+                      strand:
+                        hit.orientation === -1
+                          ? "-"
+                          : hit.orientation === 0
+                            ? "."
+                            : "+",
+                    });
+                  else await row(hit);
+                }
+                queue = [];
+                await E.tick();
+                task.signal.throwIfAborted();
+              }
+              job.finish();
+            } finally {
+              job.free();
+              if (mask.ephemeral) mask.handle?.free();
+            }
+          }
       } else if (kind === "comparison") {
         const populations = args.ids.map((id) => this.result(id));
         for (let code = 0; code < populations[0].countsSize; code++) {

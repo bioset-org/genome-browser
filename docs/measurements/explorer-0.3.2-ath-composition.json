@@ -1,0 +1,782 @@
+{
+  "assembly": "GCF_000001735.4_TAIR10.1",
+  "references": [
+    "NC_003070.9",
+    "NC_003071.7",
+    "NC_003074.8",
+    "NC_003075.7",
+    "NC_003076.8"
+  ],
+  "inputs": {
+    "ath.fna.gz": {
+      "bytes": 37482399,
+      "sha256": "a182f3c71662973dc636cacd7722588c9bbe3c8ea6ce62b1bae7dac940545d47"
+    },
+    "ath.gff.gz": {
+      "bytes": 22213077,
+      "sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f"
+    }
+  },
+  "population": "Full original genomic gene/pseudogene segments on five nuclear chromosomes; no transcripts duplicated, no CDS-only substitution",
+  "canonical_denominator": "A+C+G+T; ambiguous bases reported separately",
+  "source_feature_records": 37899,
+  "monograph_percent": {
+    "A": 28.96,
+    "T": 31.97,
+    "G": 20.59,
+    "C": 18.48
+  },
+  "by_reference": {
+    "NC_003070.9": {
+      "genes_only_objects": {
+        "bases": {
+          "A": 5254071,
+          "C": 3347424,
+          "G": 3699195,
+          "T": 5928923
+        },
+        "total_bp": 18229614,
+        "canonical_bp": 18229613,
+        "ambiguous_bp": 1,
+        "unknown_orientation_objects": 0,
+        "objects": 8771,
+        "percent_canonical": {
+          "A": 28.821626657680554,
+          "C": 18.362562057680545,
+          "G": 20.29223001058772,
+          "T": 32.52358127405118
+        }
+      },
+      "genes_only_reference_objects": {
+        "bases": {
+          "A": 5601062,
+          "C": 3522295,
+          "G": 3524324,
+          "T": 5581932
+        },
+        "total_bp": 18229614,
+        "canonical_bp": 18229613,
+        "ambiguous_bp": 1,
+        "unknown_orientation_objects": 0,
+        "objects": 8771,
+        "percent_canonical": {
+          "A": 30.725073538313733,
+          "C": 19.321830913250874,
+          "G": 19.33296115501739,
+          "T": 30.620134393418006
+        }
+      },
+      "genes_only_oriented_union": {
+        "bases": {
+          "A": 4912377,
+          "C": 3121690,
+          "G": 3472413,
+          "T": 5584744
+        },
+        "total_bp": 17091225,
+        "canonical_bp": 17091224,
+        "ambiguous_bp": 1,
+        "unknown_orientation_objects": 0,
+        "objects": 8771,
+        "percent_canonical": {
+          "A": 28.74210179446481,
+          "C": 18.264870906846696,
+          "G": 20.316935756034795,
+          "T": 32.6760915426537
+        },
+        "orientation_conflict_bp": 535857
+      },
+      "genes_and_pseudogenes_objects": {
+        "bases": {
+          "A": 5844931,
+          "C": 3725730,
+          "G": 4131938,
+          "T": 6492546
+        },
+        "total_bp": 20195268,
+        "canonical_bp": 20195145,
+        "ambiguous_bp": 123,
+        "unknown_orientation_objects": 0,
+        "objects": 9701,
+        "percent_canonical": {
+          "A": 28.942258151649813,
+          "C": 18.448641987962947,
+          "G": 20.46005611744803,
+          "T": 32.149043742939206
+        }
+      },
+      "genes_and_pseudogenes_reference_objects": {
+        "bases": {
+          "A": 6179500,
+          "C": 3923258,
+          "G": 3934410,
+          "T": 6157977
+        },
+        "total_bp": 20195268,
+        "canonical_bp": 20195145,
+        "ambiguous_bp": 123,
+        "unknown_orientation_objects": 0,
+        "objects": 9701,
+        "percent_canonical": {
+          "A": 30.598938507250132,
+          "C": 19.426738456198258,
+          "G": 19.48195964921272,
+          "T": 30.492363387338887
+        }
+      },
+      "genes_and_pseudogenes_oriented_union": {
+        "bases": {
+          "A": 5482279,
+          "C": 3485417,
+          "G": 3890534,
+          "T": 6126775
+        },
+        "total_bp": 18985128,
+        "canonical_bp": 18985005,
+        "ambiguous_bp": 123,
+        "unknown_orientation_objects": 0,
+        "objects": 9701,
+        "percent_canonical": {
+          "A": 28.87688994551226,
+          "C": 18.358788949489348,
+          "G": 20.49266776595529,
+          "T": 32.271653339043105
+        },
+        "orientation_conflict_bp": 563506
+      }
+    },
+    "NC_003071.7": {
+      "genes_only_objects": {
+        "bases": {
+          "A": 2996512,
+          "C": 1913505,
+          "G": 2110758,
+          "T": 3385175
+        },
+        "total_bp": 10405959,
+        "canonical_bp": 10405950,
+        "ambiguous_bp": 9,
+        "unknown_orientation_objects": 0,
+        "objects": 5265,
+        "percent_canonical": {
+          "A": 28.796140669520803,
+          "C": 18.38856615686218,
+          "G": 20.28414512850821,
+          "T": 32.53114804510881
+        }
+      },
+      "genes_only_reference_objects": {
+        "bases": {
+          "A": 3188807,
+          "C": 2014354,
+          "G": 2009909,
+          "T": 3192880
+        },
+        "total_bp": 10405959,
+        "canonical_bp": 10405950,
+        "ambiguous_bp": 9,
+        "unknown_orientation_objects": 0,
+        "objects": 5265,
+        "percent_canonical": {
+          "A": 30.644073823149256,
+          "C": 19.357713615767903,
+          "G": 19.314997669602487,
+          "T": 30.683214891480354
+        }
+      },
+      "genes_only_oriented_union": {
+        "bases": {
+          "A": 2798462,
+          "C": 1780828,
+          "G": 1977817,
+          "T": 3186450
+        },
+        "total_bp": 9743566,
+        "canonical_bp": 9743557,
+        "ambiguous_bp": 9,
+        "unknown_orientation_objects": 0,
+        "objects": 5265,
+        "percent_canonical": {
+          "A": 28.72115388661451,
+          "C": 18.27698036764192,
+          "G": 20.298716372265282,
+          "T": 32.70314937347829
+        },
+        "orientation_conflict_bp": 318013
+      },
+      "genes_and_pseudogenes_objects": {
+        "bases": {
+          "A": 3668105,
+          "C": 2330456,
+          "G": 2605840,
+          "T": 4023286
+        },
+        "total_bp": 12627696,
+        "canonical_bp": 12627687,
+        "ambiguous_bp": 9,
+        "unknown_orientation_objects": 0,
+        "objects": 6312,
+        "percent_canonical": {
+          "A": 29.048114670564768,
+          "C": 18.455129589448962,
+          "G": 20.635924853062956,
+          "T": 31.860830886923313
+        }
+      },
+      "genes_and_pseudogenes_reference_objects": {
+        "bases": {
+          "A": 3843611,
+          "C": 2475549,
+          "G": 2460747,
+          "T": 3847780
+        },
+        "total_bp": 12627696,
+        "canonical_bp": 12627687,
+        "ambiguous_bp": 9,
+        "unknown_orientation_objects": 0,
+        "objects": 6312,
+        "percent_canonical": {
+          "A": 30.437965400947935,
+          "C": 19.60413652951645,
+          "G": 19.48691791299547,
+          "T": 30.470980156540147
+        }
+      },
+      "genes_and_pseudogenes_oriented_union": {
+        "bases": {
+          "A": 3444086,
+          "C": 2180083,
+          "G": 2454950,
+          "T": 3798500
+        },
+        "total_bp": 11877628,
+        "canonical_bp": 11877619,
+        "ambiguous_bp": 9,
+        "unknown_orientation_objects": 0,
+        "objects": 6312,
+        "percent_canonical": {
+          "A": 28.9964343863867,
+          "C": 18.354545637471617,
+          "G": 20.668704729457982,
+          "T": 31.9803152466837
+        },
+        "orientation_conflict_bp": 359244
+      }
+    },
+    "NC_003074.8": {
+      "genes_only_objects": {
+        "bases": {
+          "A": 3827642,
+          "C": 2470772,
+          "G": 2729952,
+          "T": 4324950
+        },
+        "total_bp": 13353316,
+        "canonical_bp": 13353316,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 6544,
+        "percent_canonical": {
+          "A": 28.66435573006735,
+          "C": 18.503059464780133,
+          "G": 20.444000576336244,
+          "T": 32.38858422881627
+        }
+      },
+      "genes_only_reference_objects": {
+        "bases": {
+          "A": 4083638,
+          "C": 2597915,
+          "G": 2602809,
+          "T": 4068954
+        },
+        "total_bp": 13353316,
+        "canonical_bp": 13353316,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 6544,
+        "percent_canonical": {
+          "A": 30.581452577022816,
+          "C": 19.455204984290045,
+          "G": 19.491855056826335,
+          "T": 30.471487381860804
+        }
+      },
+      "genes_only_oriented_union": {
+        "bases": {
+          "A": 3593639,
+          "C": 2313729,
+          "G": 2572445,
+          "T": 4088845
+        },
+        "total_bp": 12568658,
+        "canonical_bp": 12568658,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 6544,
+        "percent_canonical": {
+          "A": 28.592066074198215,
+          "C": 18.408719530756585,
+          "G": 20.467141360676692,
+          "T": 32.53207303436851
+        },
+        "orientation_conflict_bp": 371226
+      },
+      "genes_and_pseudogenes_objects": {
+        "bases": {
+          "A": 4552315,
+          "C": 2915620,
+          "G": 3262588,
+          "T": 5007023
+        },
+        "total_bp": 15737650,
+        "canonical_bp": 15737546,
+        "ambiguous_bp": 104,
+        "unknown_orientation_objects": 0,
+        "objects": 7624,
+        "percent_canonical": {
+          "A": 28.9264603261525,
+          "C": 18.526522495946953,
+          "G": 20.731237258972904,
+          "T": 31.81577991892764
+        }
+      },
+      "genes_and_pseudogenes_reference_objects": {
+        "bases": {
+          "A": 4790788,
+          "C": 3084750,
+          "G": 3093458,
+          "T": 4768550
+        },
+        "total_bp": 15737650,
+        "canonical_bp": 15737546,
+        "ambiguous_bp": 104,
+        "unknown_orientation_objects": 0,
+        "objects": 7624,
+        "percent_canonical": {
+          "A": 30.44177281515174,
+          "C": 19.601213556421058,
+          "G": 19.656546198498802,
+          "T": 30.300467429928403
+        }
+      },
+      "genes_and_pseudogenes_oriented_union": {
+        "bases": {
+          "A": 4295360,
+          "C": 2741449,
+          "G": 3087910,
+          "T": 4747613
+        },
+        "total_bp": 14872436,
+        "canonical_bp": 14872332,
+        "ambiguous_bp": 104,
+        "unknown_orientation_objects": 0,
+        "objects": 7624,
+        "percent_canonical": {
+          "A": 28.881549981536185,
+          "C": 18.43321545000475,
+          "G": 20.762782864180277,
+          "T": 31.922451704278792
+        },
+        "orientation_conflict_bp": 404161
+      }
+    },
+    "NC_003075.7": {
+      "genes_only_objects": {
+        "bases": {
+          "A": 2999900,
+          "C": 1915654,
+          "G": 2123013,
+          "T": 3385602
+        },
+        "total_bp": 10424169,
+        "canonical_bp": 10424169,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 5007,
+        "percent_canonical": {
+          "A": 28.778313168176762,
+          "C": 18.377042812717253,
+          "G": 20.366256533254592,
+          "T": 32.47838748585139
+        }
+      },
+      "genes_only_reference_objects": {
+        "bases": {
+          "A": 3204745,
+          "C": 2017522,
+          "G": 2021145,
+          "T": 3180757
+        },
+        "total_bp": 10424169,
+        "canonical_bp": 10424169,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 5007,
+        "percent_canonical": {
+          "A": 30.74340985837816,
+          "C": 19.35427178895507,
+          "G": 19.389027557016774,
+          "T": 30.513290795649993
+        }
+      },
+      "genes_only_oriented_union": {
+        "bases": {
+          "A": 2820962,
+          "C": 1795363,
+          "G": 2002404,
+          "T": 3205104
+        },
+        "total_bp": 9823833,
+        "canonical_bp": 9823833,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 5007,
+        "percent_canonical": {
+          "A": 28.715492211644886,
+          "C": 18.275585507204774,
+          "G": 20.383123369462815,
+          "T": 32.625798911687525
+        },
+        "orientation_conflict_bp": 286497
+      },
+      "genes_and_pseudogenes_objects": {
+        "bases": {
+          "A": 3539910,
+          "C": 2265983,
+          "G": 2521544,
+          "T": 3887642
+        },
+        "total_bp": 12215079,
+        "canonical_bp": 12215079,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 5842,
+        "percent_canonical": {
+          "A": 28.979837134086484,
+          "C": 18.550702783011065,
+          "G": 20.64287918236141,
+          "T": 31.826580900541046
+        }
+      },
+      "genes_and_pseudogenes_reference_objects": {
+        "bases": {
+          "A": 3724012,
+          "C": 2394977,
+          "G": 2392550,
+          "T": 3703540
+        },
+        "total_bp": 12215079,
+        "canonical_bp": 12215079,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 5842,
+        "percent_canonical": {
+          "A": 30.48700708362181,
+          "C": 19.606725425189637,
+          "G": 19.586856540182836,
+          "T": 30.31941095100572
+        }
+      },
+      "genes_and_pseudogenes_oriented_union": {
+        "bases": {
+          "A": 3351289,
+          "C": 2139522,
+          "G": 2394253,
+          "T": 3697632
+        },
+        "total_bp": 11582696,
+        "canonical_bp": 11582696,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 5842,
+        "percent_canonical": {
+          "A": 28.933583338455918,
+          "C": 18.47170986789259,
+          "G": 20.670947420186113,
+          "T": 31.923759373465384
+        },
+        "orientation_conflict_bp": 295385
+      }
+    },
+    "NC_003076.8": {
+      "genes_only_objects": {
+        "bases": {
+          "A": 4543435,
+          "C": 2890287,
+          "G": 3208281,
+          "T": 5141199
+        },
+        "total_bp": 15783202,
+        "canonical_bp": 15783202,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 7469,
+        "percent_canonical": {
+          "A": 28.786522531993192,
+          "C": 18.312424817220233,
+          "G": 20.327187094228407,
+          "T": 32.57386555655817
+        }
+      },
+      "genes_only_reference_objects": {
+        "bases": {
+          "A": 4826992,
+          "C": 3044969,
+          "G": 3053599,
+          "T": 4857642
+        },
+        "total_bp": 15783202,
+        "canonical_bp": 15783202,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 7469,
+        "percent_canonical": {
+          "A": 30.583097143406007,
+          "C": 19.292466763081407,
+          "G": 19.347145148367233,
+          "T": 30.777290945145353
+        }
+      },
+      "genes_only_oriented_union": {
+        "bases": {
+          "A": 4300118,
+          "C": 2730609,
+          "G": 3047279,
+          "T": 4895359
+        },
+        "total_bp": 14973365,
+        "canonical_bp": 14973365,
+        "ambiguous_bp": 0,
+        "unknown_orientation_objects": 0,
+        "objects": 7469,
+        "percent_canonical": {
+          "A": 28.71844772367467,
+          "C": 18.23644184189726,
+          "G": 20.351330512546777,
+          "T": 32.69377992188129
+        },
+        "orientation_conflict_bp": 371134
+      },
+      "genes_and_pseudogenes_objects": {
+        "bases": {
+          "A": 5185534,
+          "C": 3306530,
+          "G": 3687062,
+          "T": 5752267
+        },
+        "total_bp": 17931717,
+        "canonical_bp": 17931393,
+        "ambiguous_bp": 324,
+        "unknown_orientation_objects": 0,
+        "objects": 8420,
+        "percent_canonical": {
+          "A": 28.918746022687696,
+          "C": 18.43989477002707,
+          "G": 20.562050031472737,
+          "T": 32.0793091758125
+        }
+      },
+      "genes_and_pseudogenes_reference_objects": {
+        "bases": {
+          "A": 5451052,
+          "C": 3488044,
+          "G": 3505548,
+          "T": 5486749
+        },
+        "total_bp": 17931717,
+        "canonical_bp": 17931393,
+        "ambiguous_bp": 324,
+        "unknown_orientation_objects": 0,
+        "objects": 8420,
+        "percent_canonical": {
+          "A": 30.399489877891806,
+          "C": 19.452164145864185,
+          "G": 19.549780655635622,
+          "T": 30.598565320608387
+        }
+      },
+      "genes_and_pseudogenes_oriented_union": {
+        "bases": {
+          "A": 4918690,
+          "C": 3130336,
+          "G": 3509089,
+          "T": 5482894
+        },
+        "total_bp": 17041333,
+        "canonical_bp": 17041009,
+        "ambiguous_bp": 324,
+        "unknown_orientation_objects": 0,
+        "objects": 8420,
+        "percent_canonical": {
+          "A": 28.86384251073396,
+          "C": 18.36942871164495,
+          "G": 20.59202597686557,
+          "T": 32.17470280075552
+        },
+        "orientation_conflict_bp": 402053
+      }
+    }
+  },
+  "pooled": {
+    "genes_only_objects": {
+      "bases": {
+        "A": 19621560,
+        "C": 12537642,
+        "G": 13871199,
+        "T": 22165849
+      },
+      "total_bp": 68196260,
+      "canonical_bp": 68196250,
+      "ambiguous_bp": 10,
+      "unknown_orientation_objects": 0,
+      "objects": 33056,
+      "percent_canonical": {
+        "A": 28.772197884781054,
+        "C": 18.384650182378063,
+        "G": 20.340119874626538,
+        "T": 32.503032058214345
+      },
+      "orientation_conflict_bp": 0,
+      "monograph_difference_percentage_points": {
+        "A": -0.18780211521894685,
+        "C": -0.09534981762193695,
+        "G": -0.24988012537346194,
+        "T": 0.5330320582143457
+      }
+    },
+    "genes_only_reference_objects": {
+      "bases": {
+        "A": 20905244,
+        "C": 13197055,
+        "G": 13211786,
+        "T": 20882165
+      },
+      "total_bp": 68196260,
+      "canonical_bp": 68196250,
+      "ambiguous_bp": 10,
+      "unknown_orientation_objects": 0,
+      "objects": 33056,
+      "percent_canonical": {
+        "A": 30.65453598988214,
+        "C": 19.351584581263634,
+        "G": 19.373185475740968,
+        "T": 30.620693953113257
+      },
+      "orientation_conflict_bp": 0,
+      "monograph_difference_percentage_points": {
+        "A": 1.6945359898821408,
+        "C": 0.8715845812636331,
+        "G": -1.216814524259032,
+        "T": -1.349306046886742
+      }
+    },
+    "genes_only_oriented_union": {
+      "bases": {
+        "A": 18425558,
+        "C": 11742219,
+        "G": 13072358,
+        "T": 20960502
+      },
+      "total_bp": 64200647,
+      "canonical_bp": 64200637,
+      "ambiguous_bp": 10,
+      "unknown_orientation_objects": 0,
+      "objects": 33056,
+      "percent_canonical": {
+        "A": 28.69996134150507,
+        "C": 18.289879273316245,
+        "G": 20.361726317450714,
+        "T": 32.64843306772797
+      },
+      "orientation_conflict_bp": 1882727,
+      "monograph_difference_percentage_points": {
+        "A": -0.26003865849493124,
+        "C": -0.19012072668375524,
+        "G": -0.22827368254928615,
+        "T": 0.6784330677279726
+      }
+    },
+    "genes_and_pseudogenes_objects": {
+      "bases": {
+        "A": 22790795,
+        "C": 14544319,
+        "G": 16208972,
+        "T": 25162764
+      },
+      "total_bp": 78707410,
+      "canonical_bp": 78706850,
+      "ambiguous_bp": 560,
+      "unknown_orientation_objects": 0,
+      "objects": 37899,
+      "percent_canonical": {
+        "A": 28.956558418994028,
+        "C": 18.479101882491804,
+        "G": 20.59410584974497,
+        "T": 31.970233848769197
+      },
+      "orientation_conflict_bp": 0,
+      "monograph_difference_percentage_points": {
+        "A": -0.0034415810059726937,
+        "C": -0.0008981175081963499,
+        "G": 0.0041058497449704134,
+        "T": 0.00023384876919863018
+      }
+    },
+    "genes_and_pseudogenes_reference_objects": {
+      "bases": {
+        "A": 23988963,
+        "C": 15366578,
+        "G": 15386713,
+        "T": 23964596
+      },
+      "total_bp": 78707410,
+      "canonical_bp": 78706850,
+      "ambiguous_bp": 560,
+      "unknown_orientation_objects": 0,
+      "objects": 37899,
+      "percent_canonical": {
+        "A": 30.478875726826825,
+        "C": 19.523812730404025,
+        "G": 19.54939500183275,
+        "T": 30.447916540936397
+      },
+      "orientation_conflict_bp": 0,
+      "monograph_difference_percentage_points": {
+        "A": 1.518875726826824,
+        "C": 1.0438127304040243,
+        "G": -1.0406049981672503,
+        "T": -1.5220834590636017
+      }
+    },
+    "genes_and_pseudogenes_oriented_union": {
+      "bases": {
+        "A": 21491704,
+        "C": 13676807,
+        "G": 15336736,
+        "T": 23853414
+      },
+      "total_bp": 74359221,
+      "canonical_bp": 74358661,
+      "ambiguous_bp": 560,
+      "unknown_orientation_objects": 0,
+      "objects": 37899,
+      "percent_canonical": {
+        "A": 28.902758214002805,
+        "C": 18.393024855571298,
+        "G": 20.625352573253032,
+        "T": 32.07886435717287
+      },
+      "orientation_conflict_bp": 2024349,
+      "monograph_difference_percentage_points": {
+        "A": -0.05724178599719565,
+        "C": -0.08697514442870258,
+        "G": 0.035352573253032205,
+        "T": 0.10886435717286957
+      }
+    }
+  },
+  "elapsed_seconds": 8.615257757999643,
+  "method": "Independent Python byte counts and strand-complement mapping; union orientation from event sweep; not WASM",
+  "monograph_equivalence_limit": "Gene+pseudogene category inclusion and genomic-span scope matched. Exact historical annotation release, gene list, overlap weighting and denominator are not supplied; equality of populations cannot be assumed."
+}

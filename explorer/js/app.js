@@ -324,6 +324,8 @@
     else status(error.message, true);
   }
   function changed(visual = false) {
+    if ($("feature-strand-help"))
+      $("feature-strand-help").hidden = S.context?.strand !== 4;
     contextSummary();
     if (!visual) {
       S.revision++;
@@ -337,6 +339,31 @@
     const el = node("div", undefined, "page-head"),
       left = node("div");
     left.append(node("h2", title), node("p", text));
+    if (S.context?.strand === 4) {
+      left.append(
+        node(
+          "small",
+          "Feature strand (5′→3′). Individual Element Statistics counts overlapping objects independently; coordinate analyses use a unique orientation-resolved union. Unknown directions and opposing-strand overlaps are excluded.",
+        ),
+      );
+      const current = result(
+        {
+          overview: "overview",
+          statistics: "spectrum",
+          distribution: "distribution",
+          search: "search",
+          elements: "elements",
+        }[S.page],
+      );
+      if (current?.metadata?.feature_strand) {
+        const detail = node("details");
+        detail.append(
+          node("summary", "Feature strand diagnostics"),
+          node("pre", JSON.stringify(current.metadata.feature_strand, null, 2)),
+        );
+        left.append(detail);
+      }
+    }
     el.append(left);
     if (action) el.append(action);
     $("content").append(el);
@@ -888,6 +915,17 @@
               "Partial structural result. Unknown annotation positions are excluded from selected intervals and eligible-source denominators; ALL reference analysis is unaffected.",
               "warning",
             ),
+          ]
+        : []),
+      ...(r.metadata.feature_strand
+        ? [
+            node(
+              "p",
+              "Feature strand (5′→3′): " +
+                (r.metadata.feature_strand.population ||
+                  "annotation-oriented elements"),
+            ),
+            node("pre", JSON.stringify(r.metadata.feature_strand, null, 2)),
           ]
         : []),
       node("pre", JSON.stringify({ stats: r.pooled, masks: r.masks }, null, 2)),
@@ -1723,6 +1761,15 @@
     $("k").value = c.k;
     $("selected-words").value = c.words.join(", ");
     $("strand").value = c.strand;
+    let strandHelp = $("feature-strand-help");
+    if (!strandHelp) {
+      strandHelp = node("small");
+      strandHelp.id = "feature-strand-help";
+      $("strand").closest("label").append(strandHelp);
+    }
+    strandHelp.hidden = c.strand !== 4;
+    strandHelp.textContent =
+      "Uses annotation 5′→3′. Genomic unions exclude ambiguous orientation; individual elements retain independent overlaps. Choose an oriented feature category.";
     $("normalization").value = c.normalization;
     $("memory").value = c.memoryMiB;
     $("filter-expression").value = c.expression;

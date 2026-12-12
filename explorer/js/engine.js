@@ -516,6 +516,7 @@
       return r;
     }
     async run(c, type, task) {
+      if (c.strand === 4) return this.featureRun(c, type, task);
       await this.module();
       const source = this.source(c.sourceId);
       E.assert(
@@ -957,7 +958,7 @@
           BigInt(count),
           BigInt(code),
           k,
-          strand,
+          strand === 4 ? 0 : strand,
           statsPtr,
           i,
         );

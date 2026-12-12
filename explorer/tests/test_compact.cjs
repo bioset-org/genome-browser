@@ -20,8 +20,10 @@ for (const p of [
     "hash",
     "sources",
     "annotations",
+    "annotation-quality",
     "engine",
     "advanced",
+    "feature-strand",
     "export",
   ].map((n) => "explorer/js/" + n + ".js"),
 ])
@@ -144,6 +146,33 @@ function task() {
     task(),
   );
   assert.equal(decoded, original);
+  p.strand = 4;
+  p.expression = JSON.stringify(gene.id);
+  p.k = 3;
+  const oriented = await e.run(p, "overview", task()),
+    text =
+      objects[0].strand === "-"
+        ? GenomeSequence.reverseComplement(original.slice(1000, 2000))
+        : original.slice(1000, 2000);
+  if (["+", "-"].includes(objects[0].strand))
+    assert.deepEqual(
+      oriented.pooled.bases,
+      [..."ACGT"].map((b) =>
+        String([...text.toUpperCase()].filter((x) => x === b).length),
+      ),
+    );
+  else {
+    assert.deepEqual(oriented.pooled.bases, ["0", "0", "0", "0"]);
+    assert.equal(
+      oriented.metadata.feature_strand.diagnostics[0]
+        .unknown_orientation_objects,
+      1,
+    );
+  }
+  e.drop(oriented.id);
+  e.sources.set(folder.id, zip);
+  const zipOriented = await e.run(p, "overview", task());
+  assert.deepEqual(zipOriented.pooled, oriented.pooled);
   console.log(
     "Compact: full arrays k1/2/3/4/6/8/10/12 match FASTA; twoBit N/IUPAC/soft mask; windows, families, scope and ZIP/folder parity passed",
   );
