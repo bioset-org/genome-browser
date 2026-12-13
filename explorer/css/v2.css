@@ -347,3 +347,51 @@
 .v2:is([data-section="samples"], [data-section="comparison"], [data-section="settings"]) .statusbar:not(.operation-active) {
   display: none;
 }
+
+.km-annotations {
+  background: white;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.km-annotations > label {
+  margin-block: 12px 4px;
+  max-width: 42rem;
+}
+.km-annotations label:has(input[type="checkbox"]) {
+  flex-direction: row;
+  align-items: center;
+}
+.km-annotations #annotation-files {
+  display: block;
+  width: min(100%, 42rem);
+  margin-top: 0;
+}
+.km-annotations > .primary {
+  margin-top: 12px;
+}
+.km-annotations .actions > * {
+  max-width: 100%;
+}
+.km-annotations .table-wrap {
+  overflow: auto;
+  max-height: 45vh;
+}
+.km-outcome {
+  padding: 12px;
+  background: var(--pale);
+  color: var(--ink);
+}
+.km-annotations .disclosure-body > label {
+  margin-top: 10px;
+  max-width: 42rem;
+}
+.km-annotations .disclosure-body > label:first-child {
+  margin-top: 0;
+}
+.km-annotations input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}

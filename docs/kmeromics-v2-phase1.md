@@ -14,8 +14,10 @@ This generates the Worker bundle, v2 entry and offline asset manifest. There is
 no build tool or server requirement for the extracted app.
 
 Use Genomes to open a prepared genome, import FASTA, paste DNA or choose a
-Compact package. Open **Annotations and reports** to reach the existing
-annotation importer. Choose Sequences or Genes in the genome menu. Apply
+Compact package. Open **Annotations and reports** on the genome page.
+Import settings, progress, reports, timing details and available categories stay
+under Genomes. A successful import updates the genome summary and changes the
+annotation fingerprint. Analysis remains a separate destination. Choose Sequences or Genes in the genome menu. Apply
 filters before saving. Names and IDs accept case-insensitive substrings or
 whole-string glob patterns with * and ?. Length bounds include both endpoints.
 A group checkbox action applies to the entire matching group across pages.
@@ -77,6 +79,61 @@ Saving or selecting a sample does not implicitly change a k-mer analysis.
   with a minimum of 1 bp. Endpoints on screen are inclusive. Labels show counts,
   bar widths show within-sample proportions. Unknown strand is retained.
 
+## Annotation performance update
+
+The library already persisted objects and full attributes. Previously the Genes
+table followed pointers to decompress full source pages to read names and
+biotypes after losing its in-memory catalog. Opening Genes does not reopen the
+user's GFF3 or FASTA. An ordinary return within a live page already had a
+memory cache. A one-minute delay on each Android tab change was not reproduced.
+Repeated requests during the same lookup now share the pending operation.
+
+New prepared GFF/GTF gene rows also store those two display properties beside
+the original pointer. Older imports project them on first use, in batches of at
+most 512, using an eight-page attribute cache. A disposable SHA-256 checked
+IndexedDB projection is keyed by annotation container, shard path, detail digest
+and view version. Missing or damaged entries fall back to the original pages.
+Quota failure can prevent acceleration on the next visit. Removing the container
+removes its projections. No reimport is necessary. Keep the same browser profile
+and origin, and do not clear site storage.
+
+### Full TAIR10.1 measurement
+
+One offline Chromium run per implementation on the same cloud host, IndexedDB,
+resilient mode, 128 MiB annotation allowance. Baseline 56b855e with timing
+probes. The prepared FASTA load is outside the timer. The full RefSeq GFF3
+was 22,213,077 bytes compressed and 456,064,451 decoded. Each run scanned
+gzip once. Times are elapsed seconds, subject to host load.
+
+| Stage | Baseline | Updated |
+| --- | ---: | ---: |
+| Read, decompress and partition | 13.48 | 14.30 |
+| Validate staged records | 36.04 | 29.72 |
+| Check graph | 0.84 | 0.71 |
+| Resolve decisions | 9.91 | 0.05 |
+| Build and store objects | 90.97 | 46.13 |
+| Total annotation request | 151.35 | 91.01 |
+| Separate first gene catalog request | 6.37 | 0.58 |
+
+Staging reads fell from 13,840 to 6,930. Validation decisions now reuse
+the graph and original line markers. Only affected partitions need extra
+passes for diagnostics and special records. Clean blocks pass through
+directly, retaining the original file hash. The updated build/store time
+includes 14.55 s for compression and hashing and 9.72 s writing 4,915
+payload files. These are nested timings. The import page shows stage
+timings for the current operation so the owner can compare on Android.
+
+Both runs produced the same source fingerprint, quality totals (710,747
+records, 710,729 accepted, 18 excluded, 73 issues), 492,416 objects and
+identical SHA-256 over the ordered JSON gene rows. The annotation remains
+partial. No missing records were reclassified. The new import opened Genes
+in 0.864 and 0.803 s in two fresh browser processes, then 0.049 and 0.054 s
+after visiting Sequences. For a prior saved genome the first visit read
+2,761 attribute pages in 10.603 s and wrote 1,516,193 cache bytes. The
+next process used 69 cached shards and zero attribute pages in 1.036 s.
+These end-to-end UI timings include table rendering and are separate from
+the Worker request timings above.
+
 ## Verification and limits
 
 Chromium checks used the original NCBI GCF_000001735.4_TAIR10.1 FASTA and
@@ -127,7 +184,7 @@ for name in foundation engine advanced views worker source_feedback local_codec 
 do
   node "explorer/tests/test_${name}.cjs" || exit 1
 done
-python3 explorer/tools/package.py --output /tmp/kmeromics-v2-phase1.zip
+python3 explorer/tools/package.py --output /tmp/kmeromics-v2-phase1-annotations.zip
 ```
 
 ## Owner-run Apache staging and rollback
@@ -141,15 +198,15 @@ activation. Staging leaves the current release active.
 ```sh
 set -eu
 cd /root/projects/kmeromics-map-releases/explorer-application
-archive=kmeromics-v2-phase1.zip
+archive=kmeromics-v2-phase1-annotations.zip
 sha256sum -c "$archive.sha256"
 helper=/root/projects/genome-browser/explorer/deploy/release.py
 root=/srv/kmeromics-explorer
 sudo python3 "$helper" --root "$root" status
 sudo python3 "$helper" --root "$root" stage --archive "$PWD/$archive" \
-  --sha256 "$(sha256sum "$archive" | cut -d' ' -f1)" --version kmeromics-v2-phase1
-test -f "$root/releases/kmeromics-v2-phase1/explorer/v2.html"
-cat "$root/releases/kmeromics-v2-phase1/VERSION.json"
+  --sha256 "$(sha256sum "$archive" | cut -d' ' -f1)" --version kmeromics-v2-phase1-annotations
+test -f "$root/releases/kmeromics-v2-phase1-annotations/explorer/v2.html"
+cat "$root/releases/kmeromics-v2-phase1-annotations/VERSION.json"
 ```
 
 Only after approval, in the same shell, switch the Explorer application alias.
@@ -157,7 +214,7 @@ This switches all assets under that alias. The Genome Browser document root
 and research package paths are separate. No Apache reconfiguration is required.
 
 ```sh
-sudo python3 "$helper" --root "$root" activate kmeromics-v2-phase1
+sudo python3 "$helper" --root "$root" activate kmeromics-v2-phase1-annotations
 curl -fsS https://gmap.bioset.org/explorer/explorer/v2.html | grep 'KMeromics v2'
 curl -fsS https://gmap.bioset.org/explorer/explorer/index.html -o /dev/null
 ```

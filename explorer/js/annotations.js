@@ -177,7 +177,7 @@
       );
       let ordinal = 0,
         embedded = false;
-      for await (const line of E.lines(file, signal, hash)) {
+      for await (const line of E.lines(file, signal, file.sourceSha ? null : hash)) {
         ordinal++;
         if (file.sourceSha && line.startsWith("#@original-line=")) {
           ordinal = Number(line.slice(16)) - 1;

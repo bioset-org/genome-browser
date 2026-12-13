@@ -92,6 +92,7 @@
       const stagedSizes = new Map();
       const save = async (path, data, kind, extra = {}) => {
         if (kind !== "annotation_issues") task.signal.throwIfAborted();
+        const encodeAt = performance.now();
         const bytes = await compressed(data),
           row = {
             path,
@@ -103,7 +104,15 @@
             gzip: !!globalThis.CompressionStream,
             ...extra,
           };
+        const writeAt = performance.now();
+        E.addTiming(timings, "annotation_compress_hash_ms", writeAt - encodeAt);
         await lib.put(id, path, bytes);
+        E.addTiming(
+          timings,
+          "annotation_payload_write_ms",
+          performance.now() - writeAt,
+        );
+        E.addTiming(timings, "annotation_payload_files", 1);
         generated.push(row);
         stored += bytes.length;
         peakCombined = Math.max(peakCombined, stageBytes + stored);
@@ -119,6 +128,7 @@
               .match(/\.(gff3?|gtf|bed|out)$/i)?.[1]
               ?.toLowerCase();
           E.assert(format, "Use GFF3, GTF, BED or RepeatMasker .out");
+          const stageAt = performance.now();
           const beforeDecoded = timings.decoded_bytes || 0,
             partition = new Map(),
             fileCategoryIds = new Set(),
@@ -272,6 +282,11 @@
             }
           }
           await flush();
+          E.addTiming(
+            timings,
+            "annotation_staging_ms",
+            performance.now() - stageAt,
+          );
           const sha = hash.digest();
           quality.currentFile.sha256 = sha;
           quality.summary.files.push({ ...quality.currentFile });
@@ -301,6 +316,7 @@
                       c.close();
                       return;
                     }
+                    E.addTiming(timings, "annotation_staging_reads", 1);
                     c.enqueue(
                       new Uint8Array(
                         await (await lib.get(id, paths[i++])).arrayBuffer(),
@@ -342,6 +358,11 @@
               if (attrBatch.length >= 256 || attrBytes >= 512 * 1024)
                 await flushAttrs();
               return {
+                // Keep the small display projection next to the original row pointer.
+                ...(["gff", "gff3", "gtf"].includes(format) &&
+                columns[2]?.toLowerCase() === "gene"
+                  ? { geneView: E.geneProperties(attrs) }
+                  : {}),
                 ...Object.fromEntries(
                   Object.entries(attrs)
                     .filter(([k]) =>
@@ -444,8 +465,14 @@
                 objectGroups.set(e.category, []);
               }
             };
+            const validationAt = performance.now();
             const graph = new E.AnnotationGraph(records, options);
-            const stagedRows = async function* (light = true) {
+            // Staging emits a source-line marker immediately before each record.
+            // Reuse the validated line index on later reads, never reparse ordinary
+            // attributes just to decide whether to forward a row.
+            const ignored = new Set();
+            const fileFormat = E.annotationFormat(file.name);
+            const stagedRows = async function* (wanted = null) {
               let ordinal = 0;
               for await (const line of E.lines(staged, task.signal)) {
                 if (line.startsWith("#@original-line=")) {
@@ -453,17 +480,26 @@
                   continue;
                 }
                 ordinal++;
-                const row = E.inspectAnnotation(
-                  line,
-                  ordinal,
-                  E.annotationFormat(file.name),
-                  records,
-                  { ...options, circular, light },
-                );
-                if (row) yield { row, raw: line };
+                if (!wanted || wanted.has(ordinal))
+                  yield { ordinal, raw: line };
               }
             };
-            for await (const { row } of stagedRows(false)) {
+            for await (const { ordinal, raw } of stagedRows()) {
+              const row = E.inspectAnnotation(
+                raw,
+                ordinal,
+                fileFormat,
+                records,
+                {
+                  ...options,
+                  circular,
+                  light: false,
+                },
+              );
+              if (!row) {
+                ignored.add(ordinal);
+                continue;
+              }
               graph.add(row);
               if (graph.rows.length % 2000 === 0) {
                 task.progress({
@@ -475,11 +511,22 @@
                 await E.tick();
               }
             }
+            const linksAt = performance.now();
+            E.addTiming(
+              timings,
+              "annotation_validation_ms",
+              linksAt - validationAt,
+            );
             graph.finish();
+            const decisionsAt = performance.now();
+            E.addTiming(timings, "annotation_graph_ms", decisionsAt - linksAt);
             for (const item of graph.unknown) quality.unknown(item);
-            for await (const { row, raw } of stagedRows()) {
-              for (const issue of graph.decisions.get(row.line) || [])
-                await quality.issue({ ...issue, raw_record: raw });
+            if (graph.decisions.size) {
+              for await (const { ordinal, raw } of stagedRows(graph.decisions))
+                for (const issue of graph.decisions.get(ordinal))
+                  await quality.issue({ ...issue, raw_record: raw });
+            }
+            for (const row of graph.rows) {
               if (graph.skip.has(row.line) && !graph.normalized.has(row.line)) {
                 quality.summary.excluded_records++;
                 quality.summary.problematic_records++;
@@ -513,47 +560,51 @@
                   first.message,
               );
             }
+            // Keep the decisions and release the graph before model construction.
+            graph.rows.length = 0;
+            graph.nodes.clear();
+            graph.byLine.clear();
+            graph.duplicates.clear();
+            graph.decisions.clear();
+            for (const line of ignored) graph.skip.add(line);
             const clean = {
               ...staged,
               stream() {
-                const iterator = stagedRows();
-                return new ReadableStream({
-                  async pull(controller) {
-                    for (;;) {
-                      const { value, done } = await iterator.next();
-                      if (done) {
-                        graph.rows.length = 0;
-                        graph.nodes.clear();
-                        graph.byLine.clear();
-                        graph.duplicates.clear();
-                        graph.decisions.clear();
-                        controller.close();
-                        return;
+                // Each staged block consists of complete marker/row pairs.
+                // Preserve their order and original line numbers for the reducer.
+                if (!graph.skip.size && !graph.special.size)
+                  return staged.stream();
+                return staged.stream().pipeThrough(
+                  new TransformStream({
+                    transform(bytes, controller) {
+                      const lines = decoder.decode(bytes).split("\n");
+                      const keep = [];
+                      for (let i = 0; i + 1 < lines.length; i += 2) {
+                        const ordinal = Number(lines[i].slice(16));
+                        E.assert(
+                          lines[i].startsWith("#@original-line=") &&
+                            Number.isSafeInteger(ordinal),
+                          "Invalid staged annotation marker",
+                        );
+                        if (
+                          !graph.skip.has(ordinal) &&
+                          !graph.special.has(ordinal)
+                        )
+                          keep.push(lines[i], lines[i + 1]);
                       }
-                      if (
-                        graph.skip.has(value.row.line) ||
-                        graph.special.has(value.row.line)
-                      )
-                        continue;
-                      controller.enqueue(
-                        utf8.encode(
-                          "#@original-line=" +
-                            value.row.line +
-                            "\n" +
-                            value.raw +
-                            "\n",
-                        ),
-                      );
-                      return;
-                    }
-                  },
-                  cancel() {
-                    return iterator.return();
-                  },
-                });
+                      if (keep.length)
+                        controller.enqueue(utf8.encode(keep.join("\n") + "\n"));
+                    },
+                  }),
+                );
               },
             };
             const reduceStarted = performance.now();
+            E.addTiming(
+              timings,
+              "annotation_decisions_ms",
+              reduceStarted - decisionsAt,
+            );
             const result = await E.importAnnotations(
               temp,
               [clean],
@@ -567,8 +618,21 @@
               task.signal,
               task.progress,
             );
-            for await (const { row, raw } of stagedRows())
-              if (graph.special.has(row.line) && !graph.skip.has(row.line)) {
+            const specialAt = performance.now();
+            if (graph.special.size)
+              for await (const { ordinal, raw } of stagedRows(graph.special)) {
+                if (graph.skip.has(ordinal)) continue;
+                const row = E.inspectAnnotation(
+                  raw,
+                  ordinal,
+                  fileFormat,
+                  records,
+                  {
+                    ...options,
+                    circular,
+                    light: true,
+                  },
+                );
                 const cols = raw.split("\t"),
                   attrs = await attributeStore(
                     format === "gtf"
@@ -584,6 +648,11 @@
                   file.name,
                 );
               }
+            E.addTiming(
+              timings,
+              "annotation_special_ms",
+              performance.now() - specialAt,
+            );
             for (const e of temp.elements.values()) await emitObject(e);
             temp.elements.clear();
             for (const rows of objectGroups.values()) {
@@ -805,6 +874,87 @@
         throw error;
       }
     });
+  E.geneProperties = (attrs) => ({
+    name: attrs.Name || attrs.gene_name || attrs.gene || "",
+    biotype:
+      attrs.gene_biotype || attrs.gene_type || attrs.biotype || "Unknown",
+  });
+
+  // Older imports only have pointers to full attribute pages. Project at most
+  // one shard (512 objects) at a time. The cache belongs to the immutable
+  // annotation payload and is deleted by Library.remove along with that payload.
+  async function projectGeneRows(source, shard, rows, pages, signal) {
+    const missing = [];
+    for (const [i, row] of rows.entries()) {
+      const attr = row.attributes?.[0];
+      if (attr?.localAttribute && !attr.geneView) missing.push(i);
+    }
+    if (!missing.length) return;
+    const metrics = pages.metrics;
+    const path = "view/genes-v1/" + shard.path + "-" + shard.detail.sha256;
+    const lib = source.lib;
+    let values;
+    try {
+      const blob = await lib.get(shard.container, path, "indexeddb");
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const data = bytes.subarray(64);
+      if (decoder.decode(bytes.subarray(0, 64)) === E.localDigest(data)) {
+        const saved = JSON.parse(decoder.decode(data));
+        if (
+          saved.length === missing.length &&
+          saved.every(
+            (x) => typeof x.name === "string" && typeof x.biotype === "string",
+          )
+        )
+          values = saved;
+      }
+    } catch {
+      // Missing or damaged disposable cache: fall back to verified source pages.
+    }
+    if (values) E.addTiming(metrics, "cached_shards", 1);
+    else {
+      values = [];
+      for (const i of missing) {
+        signal?.throwIfAborted();
+        const ref = rows[i].attributes[0].localAttribute;
+        const file =
+          source.localMeta.annotationAttributeGroups[shard.attributeGroup][
+            ref.file
+          ];
+        let page = pages.get(file);
+        if (!page) {
+          page = dictUnpack(await E.annotationRead(source, file));
+          E.addTiming(metrics, "attribute_pages", 1);
+          if (pages.size >= 8) pages.delete(pages.keys().next().value);
+          pages.set(file, page);
+        }
+        const cols = page[ref.row];
+        const attrs =
+          shard.format === "gtf"
+            ? E.gtfAttributes(cols[8])
+            : ["bed", "out"].includes(shard.format)
+              ? {}
+              : E.gffAttributes(cols[8]);
+        values.push(E.geneProperties(attrs));
+      }
+      signal?.throwIfAborted();
+      const data = utf8.encode(JSON.stringify(values));
+      try {
+        const size = await lib.put(
+          shard.container,
+          path,
+          new Blob([E.localDigest(data), data]),
+          "indexeddb",
+        );
+        E.addTiming(metrics, "cache_bytes_written", size);
+      } catch {
+        E.addTiming(metrics, "cache_write_failures", 1);
+      }
+    }
+    missing.forEach((index, i) => {
+      rows[index].attributes[0].geneView = values[i];
+    });
+  }
   E.PreparedSource.prototype.annotationObjects = async function* (
     category,
     key,
@@ -834,8 +984,11 @@
           start = v.getFloat64(at, true),
           end = v.getFloat64(at + 8, true);
         if (start >= b || end <= a) continue;
-        if (!rows)
+        if (!rows) {
           rows = dictUnpack(await E.annotationRead(this, shard.detail));
+          if (details === "geneView")
+            await projectGeneRows(this, shard, rows, pageCache, signal);
+        }
         const segmentOffset = v.getUint32(at + 16, true),
           segmentCount = v.getUint32(at + 20, true),
           segments = [];
@@ -868,7 +1021,7 @@
           path: shard.path,
           index: i,
         };
-        if (details) {
+        if (details === true) {
           const attributes = [];
           object.sourceRows = [];
           for (const attr of object.attributes || []) {
@@ -881,7 +1034,8 @@
               if (!page) {
                 page = dictUnpack(await E.annotationRead(this, row));
                 if (pageCache) {
-                  if (pageCache.size >= 8) pageCache.delete(pageCache.keys().next().value);
+                  if (pageCache.size >= 8)
+                    pageCache.delete(pageCache.keys().next().value);
                   pageCache.set(row, page);
                 }
               }

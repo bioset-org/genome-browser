@@ -598,6 +598,8 @@
       columnBody.append(label);
     });
     let offset = 0;
+    const independent = !!parent.closest(".km-annotations");
+    let pageSize = S.rowsPerPage;
     const selectRows = select(
       "Rows",
       [
@@ -608,6 +610,12 @@
       ],
       S.rowsPerPage,
       (v) => {
+        if (independent) {
+          pageSize = Number(v);
+          offset = 0;
+          paint();
+          return;
+        }
         S.rowsPerPage = Number(v);
         S.table.offset = 0;
         S.windowOffset = 0;
@@ -622,7 +630,7 @@
     let wrapper;
     function paint() {
       wrapper?.remove();
-      const visible = rows.slice(offset, offset + S.rowsPerPage),
+      const visible = rows.slice(offset, offset + pageSize),
         columns = headers
           .map((h, i) => ({ h, i }))
           .filter(({ h }) => !hidden.has(h));
@@ -642,27 +650,27 @@
           }
         }
       paging.replaceChildren();
-      if (rows.length > S.rowsPerPage)
+      if (rows.length > pageSize)
         paging.append(
           btn("Previous rows", () => {
-            offset = Math.max(0, offset - S.rowsPerPage);
+            offset = Math.max(0, offset - pageSize);
             paint();
           }),
           node(
             "span",
-            `${offset + 1}–${Math.min(rows.length, offset + S.rowsPerPage)} / ${rows.length}`,
+            `${offset + 1}–${Math.min(rows.length, offset + pageSize)} / ${rows.length}`,
           ),
           btn("Next rows", () => {
             offset = Math.min(
-              Math.floor(Math.max(0, rows.length - 1) / S.rowsPerPage) *
-                S.rowsPerPage,
-              offset + S.rowsPerPage,
+              Math.floor(Math.max(0, rows.length - 1) / pageSize) *
+                pageSize,
+              offset + pageSize,
             );
             paint();
           }),
         );
-      pagerState(paging, offset, rows.length);
-      paging.hidden = rows.length <= S.rowsPerPage;
+      pagerState(paging, offset, rows.length, pageSize);
+      paging.hidden = rows.length <= pageSize;
     }
     paint();
     return wrapper;
@@ -1687,7 +1695,7 @@
       if (operation) endOperation(operation.id);
     }
   }
-  async function load(spec) {
+  async function load(spec, genomePage = "overview") {
     if (operation?.foreground)
       return status(
         "An operation is already running. Wait or cancel it first.",
@@ -1728,11 +1736,11 @@
           )?.id || d.categories[0].id;
       S.contexts.set(d.id, S.context);
       S.revision++;
-      $("research").hidden = false;
+      $("research").hidden = !!window.KMeromicsV2;
       $("source-panel").hidden = true;
       $("library-panel").hidden = true;
       S.page = "overview";
-      if (window.KMeromicsV2) window.KMeromicsV2.open(d);
+      if (window.KMeromicsV2) window.KMeromicsV2.open(d, genomePage);
       else {
         syncControls();
         render();
@@ -2147,7 +2155,25 @@
         rec.analysisScope || "User annotation (optional)",
       ]),
     );
-    const ann = panel("Optional gene and repeat annotation");
+    if (window.KMeromicsV2) {
+      p.append(btn("Annotations and reports", () => window.KMeromicsV2.annotations()));
+      return;
+    }
+    annotationPanel(panel("Optional gene and repeat annotation"), d);
+  }
+
+  // Shared view for the classic disclosure and the genome-scoped v2 page.
+  // The Worker remains the sole owner of imports and report storage.
+  function annotationPanel(ann, d, standalone = false) {
+    const context = S.context;
+    const refresh = (updated, message, timings) => {
+      if (standalone) {
+        window.KMeromicsV2.annotationUpdated(d, updated, message, timings);
+      } else {
+        syncControls();
+        render();
+      }
+    };
     ann.append(
       node(
         "p",
@@ -2184,7 +2210,10 @@
         "Release cached calculations before import (reduces memory)",
       );
       releaseLabel.prepend(release);
-      ann.append(
+      const optionsPanel = standalone
+        ? disclosure("Advanced import settings", ann)
+        : ann;
+      optionsPanel.append(
         releaseLabel,
         node(
           "small",
@@ -2205,10 +2234,13 @@
         "Explicit identifier aliases (optional)",
       );
       aliasLabel.append(alias);
+      if (standalone) {
+        const fileLabel = node("label", "Annotation files");
+        fileLabel.append(files);
+        modeLabel.before(fileLabel);
+      } else ann.append(files);
+      optionsPanel.append(l, aliasLabel);
       ann.append(
-        files,
-        l,
-        aliasLabel,
         btn(
           "Import annotations",
           async () => {
@@ -2223,7 +2255,7 @@
                 aliases: alias.value.trim() ? JSON.parse(alias.value) : {},
                 annotationMiB: Math.min(
                   128,
-                  Math.max(16, S.context.memoryMiB - 32),
+                  Math.max(16, context.memoryMiB - 32),
                 ),
               };
               const pendingFiles = [...files.files];
@@ -2231,7 +2263,7 @@
                 await request("releaseCore", {});
                 S.results.clear();
                 S.populations = [];
-                render();
+                if (!standalone) render();
               }
               const response = await request("annotate", {
                 sourceId: d.id,
@@ -2239,17 +2271,15 @@
                 options,
               });
               S.sources.set(d.id, response.source);
-              S.context.sourceFingerprint = response.source.fingerprint;
+              context.sourceFingerprint = response.source.fingerprint;
               S.results.clear();
               S.populations = S.populations.filter(
                 (pop) => pop.sourceId !== d.id,
               );
               S.revision++;
-              syncControls();
-              render();
-              status(
-                `${response.quality?.status || "Import completed"} · ${fmt(response.elements)} objects · ${fmt(response.quality?.excluded_records || 0)} excluded source records`,
-              );
+              const message = `${response.quality?.status || "Import completed"} · ${fmt(response.elements)} objects · ${fmt(response.quality?.excluded_records || 0)} excluded source records`;
+              refresh(response.source, message, response.timings);
+              status(message);
             } catch (e) {
               if (e.annotationQuality) {
                 try {
@@ -2257,7 +2287,7 @@
                     d.id,
                     await client.call("source", { id: d.id }),
                   );
-                  render();
+                  refresh(S.sources.get(d.id), e.annotationQuality.status + " · " + e.message);
                 } catch (refreshError) {
                   console.warn(refreshError);
                 }
@@ -2269,7 +2299,9 @@
         ),
       );
     }
-    for (const report of d.annotationReports || []) {
+    const reports = d.annotationReports || [];
+    if (standalone && reports.length) ann.append(node("h2", "Import reports"));
+    for (const report of standalone ? [...reports].reverse() : reports) {
       const quality = node("details"),
         summary = node(
           "summary",
@@ -2376,14 +2408,15 @@
         );
       ann.append(quality);
     }
-    table(
-      ann,
-      ["Category ID", "Available layer", "Kind"],
-      d.categories.slice(0, 100).map((c) => [c.id, c.label, c.kind]),
-    );
+    if (d.categories.length)
+      table(
+        standalone ? disclosure("Available categories · " + fmt(d.categories.length), ann) : ann,
+        ["Category ID", "Available layer", "Kind"],
+        d.categories.map((c) => [c.id, c.label, c.kind]),
+      );
     if (d.annotationFiles?.length)
       table(
-        ann,
+        standalone ? disclosure("Imported files · " + fmt(d.annotationFiles.length), ann) : ann,
         ["File", "Format", "SHA-256"],
         d.annotationFiles.map((f) => [f.name, f.format, f.sha256]),
       );
@@ -3553,9 +3586,10 @@
               });
           }),
           btn("Add annotations", async () => {
+            if (window.KMeromicsV2)
+              return load({ kind: "saved", id: m.id }, "annotations");
             const loaded = await load({ kind: "saved", id: m.id });
             if (!loaded) return;
-            window.KMeromicsV2?.annotations();
             const target = $("content").querySelector(
               'details[data-disclosure="Optional gene and repeat annotation"]',
             );
@@ -3663,7 +3697,7 @@
     }
   };
   if (document.body.classList.contains("v2"))
-    Object.assign(window.KmeromicsExplorer, { load, syncControls, render, refreshLibrary, request });
+    Object.assign(window.KmeromicsExplorer, { load, syncControls, render, refreshLibrary, request, annotationPanel });
   else refreshLibrary();
   if (location.protocol !== "file:" && navigator.serviceWorker) {
     navigator.serviceWorker

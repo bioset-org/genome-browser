@@ -14,7 +14,14 @@ Explorer.geneCatalog = async (source, task) => {
     partial = [];
   const available =
     category.availableRecords && new Set(category.availableRecords);
-  const attributes = new Map();
+  const attributes = new Map(),
+    started = performance.now();
+  const metrics = {
+    attribute_pages: 0,
+    cached_shards: 0,
+    cache_bytes_written: 0,
+  };
+  attributes.metrics = metrics;
   let index = 0;
   for (const r of source.records) {
     task.signal.throwIfAborted();
@@ -47,7 +54,7 @@ Explorer.geneCatalog = async (source, task) => {
             a,
             b,
             task.signal,
-            true,
+            "geneView",
             attributes,
           )
         : source.kind === "compact"
@@ -65,21 +72,23 @@ Explorer.geneCatalog = async (source, task) => {
           evidence.attributes.includes("=")
             ? E.gffAttributes(evidence.attributes)
             : evidence || {});
+        const properties =
+          source.prepared && data.localAttribute && data.geneView
+            ? data.geneView
+            : E.geneProperties(data);
         rows.push({
           key,
           id: o.scientificId || o.id,
           record: r.key,
           reference: r.id,
-          name:
-            data.Name || data.gene_name || data.gene || o.metadata?.label || "",
+          name: properties.name || o.metadata?.label || "",
           evidence: data.inference
             ? "Inferred span"
             : source.kind === "compact"
               ? "Package"
               : "Annotated",
           strand: o.strand || ".",
-          biotype:
-            data.gene_biotype || data.gene_type || data.biotype || "Unknown",
+          biotype: properties.biotype,
           start: o.start,
           end: o.end,
           length: o.end - o.start,
@@ -88,5 +97,6 @@ Explorer.geneCatalog = async (source, task) => {
       }
     }
   }
-  return { rows, unavailable, partial };
+  metrics.lookup_ms = performance.now() - started;
+  return { rows, unavailable, partial, metrics };
 };

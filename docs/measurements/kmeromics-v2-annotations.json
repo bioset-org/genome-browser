@@ -1,0 +1,296 @@
+{
+  "environment": "Cloud Chromium offline IndexedDB, resilient, 128 MiB annotation allowance, GCF_000001735.4",
+  "baseline_commit": "56b855e",
+  "counts_order": "objects, read, accepted, excluded, issues",
+  "lookup_unit": "ms",
+  "wall_seconds_order": "Genes, Sequences, Genes",
+  "baseline": {
+    "ms": 151354.60000000056,
+    "timings": {
+      "gzip_scans": 1,
+      "file_read_wait_ms": 10.299999998882413,
+      "file_bytes_read": 22213077,
+      "max_file_read_chunk_bytes": 2097152,
+      "fingerprint_ms": 384.90000000130385,
+      "decompression_pipeline_wait_ms": 474.0000000335276,
+      "decoded_bytes": 456064451,
+      "annotation_staging_ms": 13476.200000000186,
+      "annotation_staging_reads": 13840,
+      "annotation_validation_ms": 36038.99999999907,
+      "annotation_graph_ms": 844.5000000009313,
+      "annotation_decisions_ms": 9905.499999999069,
+      "annotation_compress_hash_ms": 17743.900000010617,
+      "annotation_payload_write_ms": 11831.899999962188,
+      "annotation_payload_files": 4915,
+      "annotation_special_ms": 11056.299999998882,
+      "annotation_reduce_ms": 90967.00000000093,
+      "total_ms": 151351.89999999944
+    },
+    "files": [
+      {
+        "name": "ath.gff.gz",
+        "format": "gff3",
+        "sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f",
+        "bytes": 22213077,
+        "decoded_bytes": 456064451,
+        "lines": 710768,
+        "feature_records": 710747,
+        "scope_records": [
+          "user|NC_003070.9",
+          "user|NC_003071.7",
+          "user|NC_003074.8",
+          "user|NC_003075.7",
+          "user|NC_003076.8",
+          "user|NC_037304.1",
+          "user|NC_000932.1"
+        ],
+        "scope_ranges": {
+          "user|NC_003070.9": [
+            [
+              0,
+              30427671
+            ]
+          ],
+          "user|NC_003071.7": [
+            [
+              0,
+              19698289
+            ]
+          ],
+          "user|NC_003074.8": [
+            [
+              0,
+              23459830
+            ]
+          ],
+          "user|NC_003075.7": [
+            [
+              0,
+              18585056
+            ]
+          ],
+          "user|NC_003076.8": [
+            [
+              0,
+              26975502
+            ]
+          ],
+          "user|NC_037304.1": [
+            [
+              0,
+              367808
+            ]
+          ],
+          "user|NC_000932.1": [
+            [
+              0,
+              154478
+            ]
+          ]
+        },
+        "objects": 492416,
+        "import_options": {
+          "aliases": {},
+          "bedCategory": "intervals",
+          "coordinate_policy": "GFF/GTF/RepeatMasker 1-based inclusive to zero-based half-open; BED unchanged",
+          "identity_policy_version": 1
+        }
+      }
+    ],
+    "backend": "indexeddb",
+    "counts": [
+      492416,
+      710747,
+      710729,
+      18,
+      73
+    ],
+    "fingerprint": "b841471f94fb98d598e294ca87c1f19caa2e585a7e26e0d1a864b5333ef8ca0c",
+    "total": 38289,
+    "nuclear": 37885,
+    "lookup": 6365.199999999255,
+    "details": null,
+    "gene_rows_sha256": "25f7d4cc2b3ad4c929bdaf50f09e976c64ed8a9a296181e42f0464ce8a7801fd"
+  },
+  "optimized": {
+    "ms": 91011.60000000056,
+    "timings": {
+      "gzip_scans": 1,
+      "file_read_wait_ms": 14.599999998696148,
+      "file_bytes_read": 22213077,
+      "max_file_read_chunk_bytes": 2097152,
+      "fingerprint_ms": 381.4000000031665,
+      "decompression_pipeline_wait_ms": 486.00000005122274,
+      "decoded_bytes": 456064451,
+      "annotation_staging_ms": 14303.700000000186,
+      "annotation_staging_reads": 6930,
+      "annotation_validation_ms": 29717.200000001118,
+      "annotation_graph_ms": 705,
+      "annotation_decisions_ms": 50.399999998509884,
+      "annotation_compress_hash_ms": 14554.900000006892,
+      "annotation_payload_write_ms": 9715.799999938346,
+      "annotation_payload_files": 4915,
+      "annotation_special_ms": 10,
+      "annotation_reduce_ms": 46134.70000000112,
+      "total_ms": 91008.79999999981
+    },
+    "files": [
+      {
+        "name": "ath.gff.gz",
+        "format": "gff3",
+        "sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f",
+        "bytes": 22213077,
+        "decoded_bytes": 456064451,
+        "lines": 710768,
+        "feature_records": 710747,
+        "scope_records": [
+          "user|NC_003070.9",
+          "user|NC_003071.7",
+          "user|NC_003074.8",
+          "user|NC_003075.7",
+          "user|NC_003076.8",
+          "user|NC_037304.1",
+          "user|NC_000932.1"
+        ],
+        "scope_ranges": {
+          "user|NC_003070.9": [
+            [
+              0,
+              30427671
+            ]
+          ],
+          "user|NC_003071.7": [
+            [
+              0,
+              19698289
+            ]
+          ],
+          "user|NC_003074.8": [
+            [
+              0,
+              23459830
+            ]
+          ],
+          "user|NC_003075.7": [
+            [
+              0,
+              18585056
+            ]
+          ],
+          "user|NC_003076.8": [
+            [
+              0,
+              26975502
+            ]
+          ],
+          "user|NC_037304.1": [
+            [
+              0,
+              367808
+            ]
+          ],
+          "user|NC_000932.1": [
+            [
+              0,
+              154478
+            ]
+          ]
+        },
+        "objects": 492416,
+        "import_options": {
+          "aliases": {},
+          "bedCategory": "intervals",
+          "coordinate_policy": "GFF/GTF/RepeatMasker 1-based inclusive to zero-based half-open; BED unchanged",
+          "identity_policy_version": 1
+        }
+      }
+    ],
+    "backend": "indexeddb",
+    "counts": [
+      492416,
+      710747,
+      710729,
+      18,
+      73
+    ],
+    "fingerprint": "b841471f94fb98d598e294ca87c1f19caa2e585a7e26e0d1a864b5333ef8ca0c",
+    "total": 38289,
+    "nuclear": 37885,
+    "lookup": 584.2000000001863,
+    "details": {
+      "attribute_pages": 0,
+      "cached_shards": 0,
+      "cache_bytes_written": 0,
+      "lookup_ms": 512.3999999994412
+    },
+    "gene_rows_sha256": "25f7d4cc2b3ad4c929bdaf50f09e976c64ed8a9a296181e42f0464ce8a7801fd"
+  },
+  "old_library": [
+    {
+      "wall": [
+        10.603,
+        0.034,
+        0.093
+      ],
+      "runs": [
+        {
+          "attribute_pages": 2761,
+          "cached_shards": 0,
+          "cache_bytes_written": 1516193,
+          "lookup_ms": 10284.299999999814,
+          "gene_rows_sha256": "25f7d4cc2b3ad4c929bdaf50f09e976c64ed8a9a296181e42f0464ce8a7801fd"
+        }
+      ]
+    },
+    {
+      "wall": [
+        1.036,
+        0.044,
+        0.075
+      ],
+      "runs": [
+        {
+          "attribute_pages": 0,
+          "cached_shards": 69,
+          "cache_bytes_written": 0,
+          "lookup_ms": 718.9000000003725,
+          "gene_rows_sha256": "25f7d4cc2b3ad4c929bdaf50f09e976c64ed8a9a296181e42f0464ce8a7801fd"
+        }
+      ]
+    }
+  ],
+  "new_library": [
+    {
+      "wall": [
+        0.864,
+        0.021,
+        0.049
+      ],
+      "runs": [
+        {
+          "attribute_pages": 0,
+          "cached_shards": 0,
+          "cache_bytes_written": 0,
+          "lookup_ms": 607.0999999996275,
+          "gene_rows_sha256": "25f7d4cc2b3ad4c929bdaf50f09e976c64ed8a9a296181e42f0464ce8a7801fd"
+        }
+      ]
+    },
+    {
+      "wall": [
+        0.803,
+        0.02,
+        0.054
+      ],
+      "runs": [
+        {
+          "attribute_pages": 0,
+          "cached_shards": 0,
+          "cache_bytes_written": 0,
+          "lookup_ms": 499.90000000037253,
+          "gene_rows_sha256": "25f7d4cc2b3ad4c929bdaf50f09e976c64ed8a9a296181e42f0464ce8a7801fd"
+        }
+      ]
+    }
+  ]
+}

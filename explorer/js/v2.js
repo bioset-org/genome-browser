@@ -110,6 +110,7 @@
     comparison = new Set();
   let epoch = 0,
     catalog = null,
+    pendingCatalog = null,
     returnPath = null;
   const scopes = (d) => {
     if (!state.has(d.fingerprint))
@@ -409,7 +410,7 @@
               quality.partial.length +
               " partial reference ranges. Missing annotation does not imply absence.",
           ),
-          link("View annotation reports", "analysis/overview/annotations"),
+          link("View annotation reports", genomePath("annotations", d)),
         ),
       );
     }
@@ -957,11 +958,60 @@
       output,
     );
   }
+  function annotationStats(d) {
+    const reports = (d.annotationReports || []).filter(
+      (r) => !["Import failed", "Import cancelled"].includes(r.status),
+    );
+    const stats = [
+      fmt(d.annotationFiles?.length || 0) +
+        " annotation file" +
+        (d.annotationFiles?.length === 1 ? "" : "s"),
+      fmt(d.categories.length) +
+        (d.categories.length === 1 ? " category" : " categories"),
+    ];
+    if (reports.length) {
+      const count = reports.reduce((sum, r) => sum + r.formed_objects, 0);
+      stats.push(
+        fmt(count) + (count === 1 ? " imported object" : " imported objects"),
+      );
+    }
+    return note(stats.join(" · "));
+  }
+  function annotations(d, message, timings) {
+    const panel = node("section", null, "km-annotations");
+    content.replaceChildren(title("Annotations"), annotationStats(d));
+    if (message) {
+      const outcome = node("p", message, "km-outcome");
+      outcome.setAttribute("role", "status");
+      content.append(outcome);
+    }
+    if (timings?.annotation_staging_ms != null) {
+      const phases = [
+        ["Read and stage", timings.annotation_staging_ms],
+        ["Validate records", timings.annotation_validation_ms],
+        ["Check relationships", timings.annotation_graph_ms],
+        ["Resolve decisions", timings.annotation_decisions_ms],
+        ["Build and store elements", timings.annotation_reduce_ms],
+        ["Total import", timings.total_ms],
+      ];
+      content.append(
+        details(
+          "Import timing",
+          ...phases.map(([name, ms]) =>
+            note(name + " · " + ((ms || 0) / 1000).toFixed(2) + " s"),
+          ),
+        ),
+      );
+    }
+    content.append(panel);
+    app.annotationPanel(panel, d, true);
+  }
   function overview(d) {
     content.append(
       title(d.name),
       note([d.organism, d.assembly].filter(Boolean).join(" · ")),
       report(M.stats(d.records)),
+      annotationStats(d),
       div(
         link("Browse sequences", genomePath("sequences")),
         link("Browse genes", genomePath("genes")),
@@ -1004,6 +1054,7 @@
       [
         ...(kind === "analysis" ? [["analysis", "Analysis"]] : []),
         ["overview", "Overview"],
+        ["annotations", "Annotations"],
         ...Object.entries(M.types).map(([id, t]) => [id, t.label]),
       ],
       kind,
@@ -1021,7 +1072,9 @@
     menu.value = top;
     document.title =
       (page === "genome"
-        ? M.types[kind]?.label || "Overview"
+        ? kind === "annotations"
+          ? "Annotations"
+          : M.types[kind]?.label || "Overview"
         : routes[top] || "Genomes") + " · KMeromics v2";
     nav
       .querySelectorAll("a")
@@ -1049,7 +1102,11 @@
         library.hidden = imports.hidden = importPanel.hidden = false;
         importPanel.open = false;
         await app.refreshLibrary();
-        if (epoch === token && !source() && !$("library-list").querySelector("article"))
+        if (
+          epoch === token &&
+          !source() &&
+          !$("library-list").querySelector("article")
+        )
           importPanel.open = true;
         return;
       }
@@ -1077,6 +1134,10 @@
       if (page === "samples" || page === "comparison")
         return await samples(page, id, kind, token);
       if (page === "analysis") {
+        if (kind === "annotations" && source()) {
+          location.replace("#" + genomePath("annotations"));
+          return;
+        }
         if (!source()) {
           content.append(
             note("Choose a genome before opening analysis."),
@@ -1094,15 +1155,6 @@
           : "overview";
         app.syncControls();
         app.render();
-        if (kind === "annotations") {
-          const panel = $("content").querySelector(
-            'details[data-disclosure="Optional gene and repeat annotation"]',
-          );
-          if (panel) {
-            panel.open = true;
-            panel.scrollIntoView();
-          }
-        }
         return;
       }
       const key = decodeURIComponent(id),
@@ -1123,6 +1175,7 @@
       switchSource(d);
       genomeMenu(d, kind);
       if (kind === "overview") return overview(d);
+      if (kind === "annotations") return annotations(d);
       if (kind === "sequences") return elements(d, kind, M.sequences(d));
       if (kind === "genes") {
         if (
@@ -1137,11 +1190,27 @@
           );
           return;
         }
-        content.append(note("Reading gene properties…"));
         if (catalog?.key !== d.fingerprint) {
-          const data = await app.request("geneCatalog", { id: d.id });
-          catalog = { key: d.fingerprint, data };
-          $("status").textContent = "Gene catalog ready";
+          content.append(note("Opening saved gene properties…"));
+          if (pendingCatalog?.key !== d.fingerprint) {
+            const pending = { key: d.fingerprint };
+            pending.promise = app
+              .request("geneCatalog", { id: d.id })
+              .then((data) => {
+                catalog = { key: d.fingerprint, data };
+                const metrics = data.metrics;
+                $("status").textContent = metrics.cache_write_failures
+                  ? "Gene list ready. Local caching failed. Check browser storage."
+                  : "Gene list ready · " +
+                    (metrics.lookup_ms / 1000).toFixed(2) +
+                    " s";
+              })
+              .finally(() => {
+                if (pendingCatalog === pending) pendingCatalog = null;
+              });
+            pendingCatalog = pending;
+          }
+          await pendingCatalog.promise;
         }
         if (token !== epoch) return;
         content.replaceChildren();
@@ -1153,15 +1222,29 @@
     }
   }
   const api = (window.KMeromicsV2 = {
-    open(d) {
+    open(d, page) {
       research.hidden = true;
-      go(returnPath || genomePath("overview", d));
+      go(returnPath || genomePath(page, d));
     },
     analysis(name) {
       go("analysis/" + name);
     },
     annotations() {
-      go("analysis/overview/annotations");
+      go(genomePath("annotations"));
+    },
+    annotationUpdated(previous, updated, message, timings) {
+      if (previous.fingerprint !== updated.fingerprint) {
+        if (catalog?.key === previous.fingerprint) catalog = null;
+        const filters = scopes(updated);
+        filters.sequences = structuredClone(scopes(previous).sequences);
+        filters.genes = M.blank();
+      }
+      // A user may have navigated elsewhere while the Worker was running.
+      if (source()?.id !== updated.id) return;
+      if (location.hash === "#" + genomePath("annotations", updated))
+        annotations(updated, message, timings);
+      else if (location.hash.startsWith("#genome/") || !research.hidden)
+        route();
     },
   });
   document.querySelector("footer").textContent =
