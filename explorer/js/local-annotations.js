@@ -812,6 +812,7 @@
     b,
     signal,
     details = false,
+    pageCache = null,
   ) {
     const alias = category === "te" || category.startsWith("family:"),
       primary = alias ? "repeatmasker" : category;
@@ -876,9 +877,15 @@
                 this.localMeta.annotationAttributeGroups[shard.attributeGroup][
                   attr.localAttribute.file
                 ];
-              const cols = dictUnpack(await E.annotationRead(this, row))[
-                attr.localAttribute.row
-              ];
+              let page = pageCache?.get(row);
+              if (!page) {
+                page = dictUnpack(await E.annotationRead(this, row));
+                if (pageCache) {
+                  if (pageCache.size >= 8) pageCache.delete(pageCache.keys().next().value);
+                  pageCache.set(row, page);
+                }
+              }
+              const cols = page[attr.localAttribute.row];
               object.sourceRows.push(cols);
               attributes.push(
                 shard.format === "gtf"

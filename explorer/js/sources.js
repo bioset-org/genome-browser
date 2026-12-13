@@ -282,6 +282,7 @@
       const hash = new E.SHA256(),
         anchors = new Map();
       let record = null,
+        nextProgress = 0,
         total = 0,
         metadata = 0;
       for await (const event of E.scanFasta(this.file, {
@@ -293,7 +294,7 @@
       })) {
         if (event.type === "record") {
           E.assert(
-            !this.records.some((r) => r.id === event.id),
+            !anchors.has(event.id),
             "Duplicate FASTA identifier " + event.id,
           );
           metadata += event.header.length * 2 + 256;
@@ -331,12 +332,17 @@
             (this.file.isGzip ?? /\.gz$/i.test(this.file.name))
           )
             this.remember("user|" + event.record, event.start, event.bytes);
-          progress({
-            phase: "Processing FASTA / identifying sequences",
-            record: event.record,
-            bases: total + event.start + event.bytes.length,
-          });
-          await E.tick();
+          // Assemblies can contain thousands of short records per input block.
+          if (performance.now() >= nextProgress) {
+            progress({
+              phase: "Processing FASTA / identifying sequences",
+              record: event.record,
+              bases: total + event.start + event.bytes.length,
+            });
+            await E.tick();
+            signal?.throwIfAborted();
+            nextProgress = performance.now() + 32;
+          }
         }
       }
       E.assert(this.records.length, "No FASTA records");

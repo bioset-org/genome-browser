@@ -238,6 +238,7 @@
     const foreground = [
       "load",
       "annotate",
+      "geneCatalog",
       "run",
       "elements",
       "comparison",
@@ -628,14 +629,14 @@
       wrapper = legacyTable(
         host,
         columns.map((c) => c.h),
-        visible.map((row) => columns.map((c) => row[c.i])),
+        visible.map((row) => columns.map((c) => typeof row[c.i] === "function" ? row[c.i]() : row[c.i])),
       );
       for (const [index, tr] of [
         ...wrapper.querySelectorAll("tbody tr"),
       ].entries())
         for (const [col, td] of [...tr.children].entries()) {
           const raw = visible[index]?.[columns[col].i];
-          if (!(raw instanceof Node)) {
+          if (!(raw instanceof Node) && typeof raw !== "function") {
             td.title = String(raw ?? "NA");
             td.dataset.exact = String(raw ?? "NA");
           }
@@ -1073,7 +1074,7 @@
   }
   function modernize() {
     contextSummary();
-    mirrorSelects();
+    mirrorSelects($("research"));
     $("resource-controls").append($("mask-mode").parentElement);
     const root = $("content");
     root.dataset.page = S.page;
@@ -1731,8 +1732,11 @@
       $("source-panel").hidden = true;
       $("library-panel").hidden = true;
       S.page = "overview";
-      syncControls();
-      render();
+      if (window.KMeromicsV2) window.KMeromicsV2.open(d);
+      else {
+        syncControls();
+        render();
+      }
       window.scrollTo({ top: 0 });
       status(`${d.name} loaded · sequence content is lazy/streamed; no upload`);
       return d;
@@ -1779,13 +1783,20 @@
     renderFilters();
     contextSummary();
   }
-  function renderRecords() {
+  function renderRecords(offset = 0) {
+    if (!Number.isInteger(offset)) offset = 0;
     const q = $("record-filter").value.toLowerCase(),
       list = $("record-list");
     list.replaceChildren();
-    for (const r of source().records.filter((r) =>
+    const records = source().records.filter((r) =>
       (r.species + " " + r.id).toLowerCase().includes(q),
-    )) {
+    );
+    if (records.length > 100) {
+      if (offset) list.append(btn("Previous 100", () => renderRecords(offset - 100)));
+      if (offset + 100 < records.length)
+        list.append(btn("Next 100", () => renderRecords(offset + 100)));
+    }
+    for (const r of records.slice(offset, offset + 100)) {
       const l = node("label"),
         check = node("input");
       check.type = "checkbox";
@@ -1935,6 +1946,9 @@
   }
   function render() {
     if (!S.context) return;
+    if (window.KMeromicsV2 && location.hash.startsWith("#analysis") &&
+        location.hash.split("/")[1] !== S.page)
+      history.replaceState(null, "", "#analysis/" + S.page);
     const renderStarted = performance.now();
     for (const details of $("content").querySelectorAll(
       "details[data-state-key]",
@@ -2117,7 +2131,7 @@
         "Annotation scope",
       ],
       d.records.map((rec) => [
-        btn(S.context.records.includes(rec.key) ? "Selected" : "Choose", () => {
+        () => btn(S.context.records.includes(rec.key) ? "Selected" : "Choose", () => {
           S.context.records = [rec.key];
           S.context.rangeStart = rec.available[0]?.[0] || 0;
           S.context.rangeEnd = E.complete(rec.available, 0, rec.length)
@@ -3541,6 +3555,7 @@
           btn("Add annotations", async () => {
             const loaded = await load({ kind: "saved", id: m.id });
             if (!loaded) return;
+            window.KMeromicsV2?.annotations();
             const target = $("content").querySelector(
               'details[data-disclosure="Optional gene and repeat annotation"]',
             );
@@ -3647,7 +3662,9 @@
       fail(e);
     }
   };
-  refreshLibrary();
+  if (document.body.classList.contains("v2"))
+    Object.assign(window.KmeromicsExplorer, { load, syncControls, render, refreshLibrary, request });
+  else refreshLibrary();
   if (location.protocol !== "file:" && navigator.serviceWorker) {
     navigator.serviceWorker
       .register("service-worker.js", { updateViaCache: "none" })
@@ -3867,6 +3884,7 @@
   document.querySelectorAll("#navigation button").forEach(
     (b) =>
       (b.onclick = () => {
+        if (window.KMeromicsV2) return window.KMeromicsV2.analysis(b.dataset.page);
         S.page = b.dataset.page;
         render();
         $("content").scrollIntoView({ block: "start" });

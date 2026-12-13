@@ -131,6 +131,8 @@ async function handle(method, args, task) {
       return service.source(args.id).manifest || null;
     case "map":
       return service.map(args, task);
+    case "geneCatalog":
+      return Explorer.geneCatalog(service.source(args.id), task);
     case "elements":
       return service.elementStats(args.context, task);
     case "comparison":

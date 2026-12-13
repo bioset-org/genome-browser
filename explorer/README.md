@@ -167,3 +167,8 @@ preserve original coordinates and feature boundaries. See
 
 See [the paired Arabidopsis benchmark](../docs/kmeromics-explorer-0.3.3.md)
 and [update, rollback and Android retest](../docs/explorer-update-0.3.3.md).
+
+## KMeromics v2, Phase 1
+
+Run `python3 explorer/tools/build.py` from the repository root and open
+`explorer/v2.html`. See [elements, filters, versioned samples and owner-run deployment](../docs/kmeromics-v2-phase1.md).

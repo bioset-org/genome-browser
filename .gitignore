@@ -14,3 +14,4 @@ output/
 *.sqlite*
 releases/
 measurements/
+/explorer/v2.html
