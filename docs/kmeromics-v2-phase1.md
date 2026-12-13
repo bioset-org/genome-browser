@@ -8,7 +8,7 @@ genome files are distributed in this build.
 
 ## Use
 
-For pooled spectra, see [K-mers on saved samples](kmeromics-v2-sample-kmers.md).
+See [Phase 2.2](kmeromics-v2-phase2.2.md) for the current element menus and filters.
 
 Extract the complete ZIP and open explorer/v2.html directly. For a source
 checkout, first run `python3 explorer/tools/build.py` from the repository root.
@@ -23,8 +23,8 @@ annotation fingerprint. Analysis remains a separate destination. Choose Sequence
 filters before saving. Names and IDs accept case-insensitive substrings or
 whole-string glob patterns with * and ?. Length bounds include both endpoints.
 A group checkbox action applies to the entire matching group across pages.
-Clear manual selection removes the ID restriction. Reset clears the current
-type's controls. The Genes link to Sequences edits the parent selection.
+Clear manual selection removes the ID restriction. Clear filter clears the current
+property. The Genes link to Sequences edits the parent selection.
 
 Create sample freezes the current membership. My samples opens the latest
 version. The version selector can inspect and export older versions. Edit
@@ -186,7 +186,7 @@ for name in foundation engine advanced views worker source_feedback local_codec 
 do
   node "explorer/tests/test_${name}.cjs" || exit 1
 done
-python3 explorer/tools/package.py --output /tmp/kmeromics-v2-sample-kmers.zip
+python3 explorer/tools/package.py --output /tmp/kmeromics-v2-phase2.2.zip
 ```
 
 ## Owner-run Apache staging and rollback
@@ -200,15 +200,15 @@ activation. Staging leaves the current release active.
 ```sh
 set -eu
 cd /root/projects/kmeromics-map-releases/explorer-application
-archive=kmeromics-v2-sample-kmers.zip
+archive=kmeromics-v2-phase2.2.zip
 sha256sum -c "$archive.sha256"
 helper=/root/projects/genome-browser/explorer/deploy/release.py
 root=/srv/kmeromics-explorer
 sudo python3 "$helper" --root "$root" status
 sudo python3 "$helper" --root "$root" stage --archive "$PWD/$archive" \
-  --sha256 "$(sha256sum "$archive" | cut -d' ' -f1)" --version kmeromics-v2-sample-kmers
-test -f "$root/releases/kmeromics-v2-sample-kmers/explorer/v2.html"
-cat "$root/releases/kmeromics-v2-sample-kmers/VERSION.json"
+  --sha256 "$(sha256sum "$archive" | cut -d' ' -f1)" --version kmeromics-v2-phase2.2
+test -f "$root/releases/kmeromics-v2-phase2.2/explorer/v2.html"
+cat "$root/releases/kmeromics-v2-phase2.2/VERSION.json"
 ```
 
 Only after approval, in the same shell, switch the Explorer application alias.
@@ -216,7 +216,7 @@ This switches all assets under that alias. The Genome Browser document root
 and research package paths are separate. No Apache reconfiguration is required.
 
 ```sh
-sudo python3 "$helper" --root "$root" activate kmeromics-v2-sample-kmers
+sudo python3 "$helper" --root "$root" activate kmeromics-v2-phase2.2
 curl -fsS https://gmap.bioset.org/explorer/explorer/v2.html | grep 'KMeromics v2'
 curl -fsS https://gmap.bioset.org/explorer/explorer/index.html -o /dev/null
 ```

@@ -35,9 +35,12 @@ class Samples(unittest.TestCase):
             def button(text):
                 p.get_by_role('button',name=text,exact=True).first.click()
             def section(value):
-                p.locator('.km-area select').select_option(value)
+                p.locator('[aria-label="Element type"]').select_option(value)
                 p.wait_for_url('**/'+value)
-                p.locator('.km-form').wait_for()
+                p.locator('.km-metrics').wait_for()
+            def module(value):
+                p.locator('[aria-label="Module"]').select_option(value)
+                p.wait_for_url('**/'+value if value else '**/sequences')
             def selected(n):
                 self.assertEqual(p.locator('.km-metrics strong').nth(1).inner_text(),str(n))
             def save(name):
@@ -48,8 +51,12 @@ class Samples(unittest.TestCase):
                 button('Create sample')
                 save(name)
             def preset(value):
-                p.locator('[aria-label="Sequence type"]').select_option(value)
-                button('Apply filters')
+                module('type')
+                button('Uncheck all')
+                for item in (['Nuclear chromosomes','Scaffolds'] if value=='both' else [value]):
+                    p.get_by_role('checkbox',name=item,exact=True).check()
+                button('Apply filter')
+                module('')
             def goto(value):
                 p.evaluate('v=>location.hash=v',value)
                 p.wait_for_url('**#'+value)
@@ -62,14 +69,19 @@ class Samples(unittest.TestCase):
             selected(2)
             create('Nuclear')
             p.go_back()
+            module('length')
             p.locator('[aria-label="Min bp"]').fill('5')
-            button('Apply filters')
+            button('Apply filter')
+            p.locator('[aria-label="Module"]').select_option('')
             selected(1)
             section('sequences')
             selected(1)
             preset('Scaffolds')
             section('genes')
+            module('length')
             self.assertEqual(p.locator('[aria-label="Min bp"]').input_value(),'5')
+            p.locator('[aria-label="Module"]').select_option('')
+            p.wait_for_url('**/genes')
             selected(1)
             self.assertIn('Scaf',p.locator('.km-table').inner_text())
             create('Scaffold')
@@ -81,8 +93,10 @@ class Samples(unittest.TestCase):
             create('Long genes')
             p.go_back()
             section('sequences')
+            module('individual')
             button('Select none')
             selected(0)
+            module('')
             section('genes')
             selected(0)
             create('Empty')
@@ -137,7 +151,7 @@ class Samples(unittest.TestCase):
             p.goto(V2)
             p.evaluate("""async()=>KmeromicsExplorer.load({kind:'local',
               file:new File([Array.from({length:10000},(_,i)=>'>s'+i+' scaffold '+i+'\\nACGT\\n').join('')],'many.fna')}).then(d=>d.records.length)""")
-            p.locator('.km-area select').select_option('sequences')
+            p.locator('[aria-label="Element type"]').select_option('sequences')
             p.locator('.km-table').wait_for()
             self.assertEqual(p.locator('tbody tr').count(),25)
             p.get_by_text('Clear group',exact=True).click()

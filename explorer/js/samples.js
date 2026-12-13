@@ -62,10 +62,10 @@ globalThis.KM = (() => {
     query: "",
     min: "",
     max: "",
-    strand: "",
-    biotype: "",
-    evidence: "",
-    preset: "",
+    strand: null,
+    biotype: null,
+    evidence: null,
+    group: null,
     ids: null,
     sort: "id",
     desc: false,
@@ -93,6 +93,20 @@ globalThis.KM = (() => {
     while (pattern[j] === "*") j++;
     return j === pattern.length;
   }
+  function category(row, key) {
+    if (key === "strand" && !["+", "-"].includes(row.strand)) return "Unknown";
+    return row[key] || "Unknown";
+  }
+  function choices(f, key) {
+    const value = f[key];
+    if (Array.isArray(value)) return value;
+    // Legacy selections used scalar values and a sequence preset.
+    if (value)
+      return [key === "strand" && value === "unknown" ? "Unknown" : value];
+    if (key === "group" && f.preset === "both") return groups.slice(0, 2);
+    if (key === "group" && groups.includes(f.preset)) return [f.preset];
+    return null;
+  }
   function select(rows, f, parent = null, relation = null) {
     const selected = f.ids === null ? null : new Set(f.ids),
       q = f.query.trim().toLowerCase();
@@ -102,23 +116,17 @@ globalThis.KM = (() => {
       permitted === null
         ? rows
         : rows.filter((o) => permitted.has(relation(o)));
+    const restrictions = [];
+    for (const key of ["strand", "biotype", "evidence", "group"]) {
+      const values = choices(f, key);
+      if (values !== null) restrictions.push([key, new Set(values)]);
+    }
     const visible = available.filter(
       (o) =>
         (!q || [o.id, o.name].some((v) => matches(v.toLowerCase(), q))) &&
         (f.min === "" || o.length >= Number(f.min)) &&
         (f.max === "" || o.length <= Number(f.max)) &&
-        (!f.strand ||
-          (f.strand === "unknown"
-            ? !["+", "-"].includes(o.strand)
-            : f.strand === o.strand)) &&
-        (!f.evidence || o.evidence === f.evidence) &&
-        (!f.biotype || o.biotype === f.biotype) &&
-        (!f.preset ||
-          f.preset === "custom" ||
-          f.preset === "all" ||
-          (f.preset === "both"
-            ? groups.slice(0, 2).includes(o.group)
-            : o.group === f.preset)),
+        restrictions.every(([key, values]) => values.has(category(o, key))),
     );
     const members =
       selected === null ? visible : visible.filter((o) => selected.has(o.key));
@@ -263,6 +271,8 @@ globalThis.KM = (() => {
     groups,
     sequences,
     blank,
+    category,
+    choices,
     select,
     stats,
     histogram,

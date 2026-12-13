@@ -344,7 +344,12 @@
 .v2 .km-error {
   position: relative;
 }
-.v2:is([data-section="samples"], [data-section="comparison"], [data-section="settings"]) .statusbar:not(.operation-active) {
+.v2:is(
+    [data-section="samples"],
+    [data-section="comparison"],
+    [data-section="settings"]
+  )
+  .statusbar:not(.operation-active) {
   display: none;
 }
 
@@ -397,21 +402,147 @@
 }
 
 /* Keep the active sample and strand readable on narrow screens. */
-.v2[data-section="kmers"] #workspace > .km-row {
+.v2[data-module="kmers"] #workspace > .km-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 5rem minmax(13rem, 0.5fr) auto;
 }
-.v2[data-section="kmers"] .km-table th:not(:first-child) {
+.v2[data-module="kmers"] .km-table th:not(:first-child) {
   text-align: right;
 }
-.v2[data-section="kmers"] .km-table label {
+.v2[data-module="kmers"] .km-table label {
   flex: 0 0 auto;
 }
 @media (max-width: 760px) {
-  .v2[data-section="kmers"] #workspace > .km-row {
+  .v2[data-module="kmers"] #workspace > .km-row {
     grid-template-columns: 4.5rem minmax(0, 1fr);
   }
-  .v2[data-section="kmers"] #workspace > .km-row > :is(label:first-child, button) {
+  .v2[data-module="kmers"]
+    #workspace
+    > .km-row
+    > :is(label:has([aria-label="Sample"]), button) {
     grid-column: 1 / -1;
+  }
+}
+.km-area:has(select + select) select:last-child {
+  flex-basis: 205px;
+}
+#workspace .km-modules,
+.km-active {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+.km-active:empty {
+  display: none;
+}
+#workspace .km-modules a,
+.km-active a {
+  padding: 8px 12px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 14px;
+}
+#workspace .km-modules a:hover,
+.km-active a {
+  background: #e2f2eb;
+}
+.km-active a {
+  padding: 5px 8px;
+  font-size: 13px;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.km-property {
+  margin: 12px 0;
+  padding: 14px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.km-property .km-metrics {
+  border: 0;
+  padding: 0;
+}
+.km-options label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 20px minmax(100px, 1fr) 2fr auto;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.km-options input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.km-options b {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.km-rail,
+.km-rail i {
+  display: block;
+  border-radius: 3px;
+  background: #edf4f1;
+  height: 8px;
+}
+.km-rail i {
+  background: #23836c;
+}
+.v2[data-module="kmers"] #workspace > .km-row:not(:has([aria-label="Sample"])) {
+  grid-template-columns: 5rem minmax(13rem, 1fr) auto;
+}
+@media (max-width: 640px) {
+  .km-area:has(select + select) {
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    gap: 6px;
+  }
+  .km-area:has(select + select) a {
+    grid-column: 1/-1;
+  }
+  .km-area select {
+    min-width: 0;
+    font-size: 14px;
+  }
+  .km-options label {
+    grid-template-columns: 20px 1fr auto;
+    gap: 6px;
+  }
+  .km-rail {
+    grid-area: 2/2/3/4;
+    height: 5px;
+  }
+  .km-rail i {
+    height: 5px;
+  }
+  .v2[data-module="kmers"]
+    #workspace
+    > .km-row:not(:has([aria-label="Sample"])) {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+}
+
+#workspace .km-modules {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+@media (min-width: 761px) {
+  .km-area:has(select + select) > a {
+    margin-right: auto;
+  }
+  .v2[data-module="kmers"]
+    #workspace
+    > .km-row:not(:has([aria-label="Sample"])) {
+    grid-template-columns: 5rem minmax(14rem, 22rem) auto;
+    justify-content: start;
   }
 }

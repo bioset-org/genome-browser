@@ -1,8 +1,8 @@
 # KMeromics v2 · K-mers on saved samples
 
-Open **explorer/v2.html**. Save a selection under Sequences or Genes.
-Choose **K-mers** in the main navigation for current sample versions, or open
-a specific revision through **My samples → Open → K-mers**. Select k from
+Open **explorer/v2.html**. For [Phase 2.2](kmeromics-v2-phase2.2.md) use
+Sequences or Genes → K-mers for the current selection. To analyse a frozen
+revision use **My samples → Open → K-mers**. Select k from
 1 through 12, choose the orientation and press **Calculate spectrum**.
 Use Previous, Next or the page number and Go. Export full TSV writes all
 4^k rows in A/C/G/T lexicographic order, including absent words, with a JSON

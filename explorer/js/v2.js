@@ -78,7 +78,6 @@
   const routes = {
     genomes: "Genomes",
     samples: "My samples",
-    kmers: "K-mers",
     analysis: "Analysis",
     comparison: "Comparison",
     settings: "Settings",
@@ -266,136 +265,276 @@
     paint();
     return box;
   }
-  function filters(kind, f, rows, apply) {
-    const form = node("form", null, "km-form");
-    const fields = {
-      query: input("Name or ID", f.query),
-      min: input("Min bp", f.min, "number"),
-      max: input("Max bp", f.max, "number"),
+  const modules = {
+    length: { label: "Length", keys: ["min", "max"] },
+    strand: { label: "Strand", category: "strand" },
+    name: { label: "Name and identifier", keys: ["query"] },
+    biotype: { label: "Biotype", category: "biotype" },
+    evidence: { label: "Evidence", category: "evidence" },
+    type: { label: "Sequence type", category: "group" },
+    individual: { label: "Individual selection", keys: ["ids"] },
+    kmers: { label: "K-mers" },
+  };
+  const byType = {
+    sequences: ["length", "type", "name", "individual", "kmers"],
+    genes: [
+      "length",
+      "strand",
+      "name",
+      "biotype",
+      "evidence",
+      "individual",
+      "kmers",
+    ],
+  };
+  const pathFor = (kind, mod = "") => genomePath(kind) + (mod ? "/" + mod : "");
+  const describeValue = (v) =>
+    v === "+" ? "+ Forward" : v === "-" ? "− Reverse" : v;
+  function without(f, mod) {
+    const { category, keys } = modules[mod],
+      result = { ...f },
+      blank = M.blank();
+    for (const key of keys || [category]) result[key] = blank[key];
+    if (category === "group") delete result.preset;
+    return result;
+  }
+  function filterLinks(kind, all) {
+    const box = node("div", null, "km-active");
+    for (const owner of [M.types[kind].parent, kind].filter(Boolean)) {
+      const f = all[owner];
+      for (const mod of byType[owner]) {
+        const { category, label } = modules[mod];
+        let value;
+        if (category) {
+          const choices = M.choices(f, category);
+          if (choices !== null)
+            value = choices.length
+              ? choices.map(describeValue).join(", ")
+              : "None";
+        } else if (mod === "name") value = f.query;
+        else if (mod === "individual" && f.ids !== null)
+          value = fmt(f.ids.length) + " IDs";
+        else if (mod === "length" && (f.min !== "" || f.max !== ""))
+          value =
+            (f.min && f.max
+              ? fmt(+f.min) + "–" + fmt(+f.max)
+              : f.min
+                ? "≥ " + fmt(+f.min)
+                : "≤ " + fmt(+f.max)) + " bp";
+        if (!value) continue;
+        const chip = link(
+          (owner === kind || mod === "type"
+            ? ""
+            : M.types[owner].label + " · ") +
+            label +
+            " · " +
+            value,
+          pathFor(owner, mod),
+        );
+        chip.title = chip.textContent;
+        box.append(chip);
+      }
+    }
+    return box;
+  }
+  function categoryPicker(key, rows, before, f, form) {
+    const counts = new Map();
+    for (const row of before) {
+      const v = M.category(row, key);
+      counts.set(v, (counts.get(v) || 0) + 1);
+    }
+    const prior = M.choices(f, key);
+    const values = [
+      ...new Set([...rows.map((o) => M.category(o, key)), ...(prior || [])]),
+    ].sort(
+      (a, b) =>
+        (counts.get(b) || 0) - (counts.get(a) || 0) || a.localeCompare(b),
+    );
+    const chosen = new Set(prior ?? values),
+      box = node("div", null, "km-options"),
+      search = input("Find values"),
+      total = note("");
+    search.placeholder = "Find values";
+    const draw = () => {
+      const matches = values.filter((v) =>
+        describeValue(v).toLowerCase().includes(search.value.toLowerCase()),
+      );
+      box.replaceChildren();
+      for (const value of matches.slice(offset, offset + 24)) {
+        const n = counts.get(value) || 0,
+          check = input(describeValue(value), "", "checkbox"),
+          label = node("label"),
+          rail = node("span", null, "km-rail"),
+          bar = node("i");
+        check.checked = chosen.has(value);
+        check.onchange = () => {
+          if (check.checked) chosen.add(value);
+          else chosen.delete(value);
+          update();
+        };
+        bar.style.width = (before.length ? (100 * n) / before.length : 0) + "%";
+        rail.append(bar);
+        label.append(
+          check,
+          node("span", describeValue(value)),
+          rail,
+          node(
+            "b",
+            fmt(n) +
+              " · " +
+              (before.length ? fmt((100 * n) / before.length) + "%" : "—"),
+          ),
+        );
+        box.append(label);
+      }
+      prev.disabled = !offset;
+      next.disabled = offset + 24 >= matches.length;
+      info.textContent = matches.length
+        ? offset +
+          1 +
+          "–" +
+          Math.min(offset + 24, matches.length) +
+          " / " +
+          matches.length
+        : "No matching values";
+      update();
     };
-    fields.query.placeholder = "Name, ID or glob (* ?)";
-    fields.min.min = fields.max.min = "0";
-    if (kind === "sequences") {
-      fields.preset = select(
-        "Sequence type",
-        [
-          ["", "No restriction"],
-          [M.groups[0], "Nuclear chromosomes only"],
-          [M.groups[1], "Scaffolds only"],
-          ["both", "Chromosomes and scaffolds"],
-          [M.groups[2], "Contigs only"],
-          [M.groups[3], "Organellar sequences only"],
-          [M.groups[4], "Unclassified only"],
-          ["all", "All sequences"],
-          ["custom", "Custom selection"],
-        ],
-        f.preset,
-      );
-      form.append(field("Sequence type", fields.preset));
-    }
-    form.append(
-      field("Name or ID", fields.query),
-      field("Min bp", fields.min),
-      field("Max bp", fields.max),
-    );
-    if (kind === "genes") {
-      fields.strand = select(
-        "Strand",
-        [
-          ["", "Any"],
-          ["+", "+ Forward"],
-          ["-", "− Reverse"],
-          ["unknown", "Unknown"],
-        ],
-        f.strand,
-      );
-      fields.biotype = select(
-        "Biotype",
-        [
-          ["", "Any"],
-          ...[...new Set(rows.map((o) => o.biotype))].sort().map((x) => [x, x]),
-        ],
-        f.biotype,
-      );
-      fields.evidence = select(
-        "Evidence",
-        [
-          ["", "Any"],
-          ...[...new Set(rows.map((o) => o.evidence))].map((x) => [x, x]),
-        ],
-        f.evidence,
-      );
-      form.append(
-        field("Strand", fields.strand),
-        field("Biotype", fields.biotype),
-        field("Evidence", fields.evidence),
-      );
-    }
-    const submit = node("button", "Apply filters", "primary");
-    form.append(
-      submit,
-      button("Reset", () => {
-        Object.assign(f, M.blank());
-        apply();
+    const update = () => {
+      const n = [...chosen].reduce((a, v) => a + (counts.get(v) || 0), 0);
+      total.textContent =
+        fmt(chosen.size) +
+        (chosen.size === 1 ? " value checked · " : " values checked · ") +
+        fmt(n) +
+        " elements if applied";
+    };
+    let offset = 0;
+    const info = node("span"),
+      prev = button("Previous", () => {
+        offset -= 24;
+        draw();
       }),
+      next = button("Next", () => {
+        offset += 24;
+        draw();
+      });
+    search.oninput = () => {
+      offset = 0;
+      draw();
+    };
+    if (values.length > 24) form.append(div(search, prev, info, next));
+    form.append(
+      div(
+        button("Check all", () => {
+          values.forEach((v) => chosen.add(v));
+          draw();
+        }),
+        button("Uncheck all", () => {
+          chosen.clear();
+          draw();
+        }),
+      ),
+      box,
+      total,
     );
+    draw();
+    return () => ({ [key]: [...chosen] });
+  }
+  function propertyPage(mod, rows, f, before, selected) {
+    const { category } = modules[mod],
+      form = node("form", null, "km-property");
+    content.append(
+      note("With other filters · " + fmt(before.length) + " available"),
+      node(
+        "strong",
+        fmt(selected.length) + " selected after this filter",
+        "km-after",
+      ),
+    );
+    let read, distribution;
+    if (category) {
+      if (category === "evidence")
+        form.append(
+          note(
+            "Annotated uses explicit records. Inferred spans come from related transcripts.",
+          ),
+        );
+      read = categoryPicker(category, rows, before, f, form);
+    } else if (mod === "length") {
+      const stats = M.stats(before);
+      const min = input("Min bp", f.min, "number"),
+        max = input("Max bp", f.max, "number");
+      min.min = max.min = 0;
+      form.append(div(field("Min bp", min), field("Max bp", max)));
+      distribution = node("section");
+      distribution.append(
+        node("h2", "Length before this filter · bp"),
+        report(stats),
+        lengths(before, stats.max),
+      );
+      read = () => {
+        if (max.value !== "" && +min.value > +max.value)
+          throw Error("Minimum length exceeds maximum.");
+        return { min: min.value, max: max.value };
+      };
+    } else {
+      const q = input("Name or ID", f.query);
+      q.placeholder = "Name, ID or glob (* ?)";
+      form.append(
+        note(
+          fmt(new Set(before.map((o) => o.id)).size) +
+            " distinct identifiers · " +
+            fmt(before.filter((o) => o.name).length) +
+            " named elements",
+        ),
+        field("Name or ID", q),
+      );
+      read = () => ({ query: q.value });
+    }
+    const apply = node("button", "Apply filter", "primary");
+    apply.type = "submit";
+    form.append(
+      div(
+        apply,
+        button("Clear filter", () => {
+          Object.assign(f, without(f, mod));
+          route();
+        }),
+      ),
+    );
+    if (distribution) form.append(distribution);
     form.onsubmit = (e) => {
       e.preventDefault();
-      if (fields.max.value !== "" && +fields.min.value > +fields.max.value)
-        return fail(Error("Minimum length exceeds maximum."));
-      const prior = f.preset;
-      for (const [key, control] of Object.entries(fields))
-        f[key] = control.value;
-      if (fields.preset && f.preset !== prior) {
-        f.ids =
-          f.preset === "all"
-            ? rows.map((o) => o.key)
-            : f.preset === "custom"
-              ? []
-              : null;
+      try {
+        Object.assign(f, read());
+        route();
+      } catch (error) {
+        fail(error);
       }
-      error.textContent = "";
-      apply();
     };
-    return form;
+    content.append(form);
   }
-  function selectionLabel(f, view) {
-    const restriction =
-      f.ids === null
-        ? f.preset ||
-          f.query ||
-          f.min ||
-          f.max ||
-          f.strand ||
-          f.biotype ||
-          f.evidence
-          ? "Filtered"
-          : "Unrestricted"
-        : !f.ids.length
-          ? "Explicit empty set"
-          : f.ids.length === view.available.length
-            ? "Explicit selection of all"
-            : "Custom selection";
-    return restriction + (view.visible.length ? "" : " · No matching rows");
-  }
-  function elements(d, kind, rows, quality) {
+  function elements(d, kind, rows, quality, mod) {
     const all = scopes(d),
       f = all[kind],
       type = M.types[kind];
-    const parent = type.parent ? M.select(M.sequences(d), all.sequences) : null;
-    content.append(title(type.label));
+    const parent = type.parent
+      ? M.select(M.sequences(d), all[type.parent])
+      : null;
+    const pick = (filter) =>
+      M.select(rows, filter, parent?.members ?? null, type.parentKey);
+    const view = pick(f);
+    const active = filterLinks(kind, all);
+    content.append(
+      title(mod ? type.label + " · " + modules[mod].label : type.label),
+      active,
+    );
     if (parent)
       content.append(
         link(
-          "Sequences · " +
-            (all.sequences.preset || selectionLabel(all.sequences, parent)) +
-            " · " +
-            fmt(parent.members.length) +
-            " selected",
-          genomePath(type.parent),
+          "Sequences · " + fmt(parent.members.length) + " selected",
+          pathFor(type.parent),
         ),
       );
-    const inferred = rows.some((o) => o.evidence === "Inferred span");
     if (
       quality &&
       (quality.unavailable.length ||
@@ -415,75 +554,111 @@
         ),
       );
     }
-    const results = node("div");
-    const view = M.select(rows, f, parent?.members ?? null, type.parentKey);
-    const selected = new Set(view.members.map((o) => o.key));
-    let current;
-    const pages = {},
-      folded = new Map();
-    const modify = (items, on) => {
-      const set = new Set(f.ids ?? view.available.map((o) => o.key));
+    if (mod === "kmers") {
+      return kmerPage(null, null, epoch, {
+        ...selectionData(d, kind, view.members, all),
+        sourceId: d.id,
+        name: "Current selection",
+        stats: { n: view.members.length },
+      });
+    }
+    if (mod && mod !== "individual")
+      return propertyPage(
+        mod,
+        rows,
+        f,
+        pick(without(f, mod)).members,
+        view.members,
+      );
+    const results = node("div"),
+      folded = new Map(),
+      pages = {},
+      selected = new Set();
+    content.append(results);
+    function modify(items, on) {
+      const set = new Set(f.ids ?? rows.map((o) => o.key));
       for (const item of items) on ? set.add(item.key) : set.delete(item.key);
       f.ids = [...set];
       update();
-    };
+    }
     function update() {
-      const idSet = new Set(f.ids);
-      current = view.visible.filter((o) => f.ids === null || idSet.has(o.key));
+      const ids = new Set(f.ids);
+      const current =
+        f.ids === null
+          ? view.visible
+          : view.visible.filter((o) => ids.has(o.key));
       selected.clear();
-      for (const o of current) selected.add(o.key);
-      for (const d of results.querySelectorAll("details"))
-        folded.set(d.dataset.group || d.firstChild.textContent, d.open);
-      results.replaceChildren();
-      const stats = M.modules.get("summary").compute(current);
-      results.append(
-        div(
-          note(
-            selectionLabel(f, view) +
-              " · " +
-              fmt(view.visible.length) +
-              " matching",
-          ),
-          button("Select all matches", () => {
-            f.ids = view.visible.map((o) => o.key);
-            update();
-          }),
-          button("Select none", () => {
-            f.ids = [];
-            update();
-          }),
-          button("Clear manual selection", () => {
-            f.ids = null;
-            update();
-          }),
-          button(
-            "Create sample",
-            () => saveSelection(d, kind, current, all),
-            true,
-          ),
-        ),
-        report(stats, view.available.length),
-      );
-      const dist = details(
-        "Length distribution · bp",
-        lengths(current, stats.max),
-      );
-      if (kind === "genes") {
-        const counts = (prop) => {
-          const map = new Map();
-          for (const o of current)
-            map.set(o[prop], (map.get(o[prop]) || 0) + 1);
-          return [...map];
-        };
-        const ref = counts("record").sort((a, b) => b[1] - a[1]);
-        const chart = node("div", null, "km-charts");
-        chart.append(
-          dist,
-          details("Strand", bars(counts("strand"))),
-          details("Reference sequences", referenceChart(ref)),
+      current.forEach((o) => selected.add(o.key));
+      active.replaceChildren(...filterLinks(kind, all).childNodes);
+      for (const section of results.querySelectorAll("details"))
+        folded.set(
+          section.dataset.group || section.firstChild.textContent,
+          section.open,
         );
-        results.append(chart);
-      } else results.append(dist);
+      results.replaceChildren();
+      const status =
+        f.ids === null
+          ? ""
+          : f.ids.length === 0
+            ? "Explicit empty set · "
+            : "Manual selection · ";
+      results.append(
+        report(M.stats(current), view.available.length),
+        note(
+          status +
+            fmt(view.visible.length) +
+            " matching before individual selection",
+        ),
+      );
+      if (!mod) {
+        const links = node("nav", null, "km-modules");
+        for (const key of byType[kind])
+          links.append(link(modules[key].label, pathFor(kind, key)));
+        results.append(
+          links,
+          div(
+            button(
+              "Create sample",
+              () => saveSelection(d, kind, current, all),
+              true,
+            ),
+            button("Export element list", () =>
+              exportRows({
+                ...selectionData(d, kind, current, all),
+                id: "current",
+                version: 0,
+              }),
+            ),
+          ),
+        );
+        if (kind === "genes") {
+          const refs = new Map();
+          for (const o of current)
+            refs.set(o.record, (refs.get(o.record) || 0) + 1);
+          results.append(
+            details(
+              "Reference sequences",
+              referenceChart([...refs].sort((a, b) => b[1] - a[1])),
+            ),
+          );
+        }
+      } else
+        results.append(
+          div(
+            button("Select all matches", () => {
+              f.ids = view.visible.map((o) => o.key);
+              update();
+            }),
+            button("Select none", () => {
+              f.ids = [];
+              update();
+            }),
+            button("Clear manual selection", () => {
+              f.ids = null;
+              update();
+            }),
+          ),
+        );
       if (kind === "sequences") {
         for (const group of M.groups) {
           const items = view.visible.filter((o) => o.group === group);
@@ -507,31 +682,11 @@
         results.append(
           table(view.visible, kind, selected, modify, f, (pages.genes ??= {})),
         );
-      for (const d of results.querySelectorAll("details:not([data-group])"))
-        d.open = folded.get(d.firstChild.textContent) ?? false;
+      for (const section of results.querySelectorAll(
+        "details:not([data-group])",
+      ))
+        section.open = folded.get(section.firstChild.textContent) ?? false;
     }
-    const form = filters(kind, f, rows, () => {
-      content.replaceChildren();
-      elements(d, kind, rows, quality);
-    });
-    const active = [
-      f.preset,
-      f.query,
-      f.min !== "" ? "≥ " + f.min + " bp" : "",
-      f.max !== "" ? "≤ " + f.max + " bp" : "",
-      f.strand,
-      f.biotype,
-      f.evidence,
-    ].filter(Boolean);
-    const panel = details(["Filters", ...active].join(" · "), form);
-    if (inferred)
-      panel.append(
-        note(
-          "Inferred spans come from transcript annotations. Choose Annotated under Evidence for explicit gene records only.",
-        ),
-      );
-    panel.open = !matchMedia("(max-width: 640px)").matches || !active.length;
-    content.append(panel, results);
     update();
   }
   function referenceChart(pairs) {
@@ -599,7 +754,7 @@
     modal.showModal();
     name.select();
   }
-  function saveSelection(d, kind, members, all) {
+  function selectionData(d, kind, members, all) {
     const criteria = structuredClone(
       kind === "genes" ? all : { sequences: all.sequences },
     );
@@ -621,6 +776,10 @@
       ),
       origin: { operation: "Selection", source: d.id },
     };
+    return data;
+  }
+  function saveSelection(d, kind, members, all) {
+    const data = selectionData(d, kind, members, all);
     dialog(
       "Create sample",
       d.name + " · " + M.types[kind].label,
@@ -964,8 +1123,9 @@
   M.register("sampleSpectrum", "spectrum", (args) =>
     app.request("sampleSpectrum", args),
   );
-  async function kmerPage(id, version, token) {
-    const list = await M.list();
+  const settings = { k: 4, feature: false };
+  async function kmerPage(id, version, token, selection) {
+    const list = selection ? [selection] : await M.list();
     if (
       id &&
       version &&
@@ -977,31 +1137,37 @@
     }
     if (token !== epoch) return;
     content.append(
-      title("K-mers"),
+      ...(selection
+        ? []
+        : [title("Sample · K-mers"), link("My samples", "samples")]),
       note(
-        "One pooled spectrum. Overlapping elements count independently. Ambiguities and segment boundaries interrupt a word.",
+        "Overlaps count independently. Ambiguities and segment boundaries interrupt a word.",
       ),
     );
     if (!list.length) {
       content.append(
-        note("Save a selection from Sequences or Genes to begin."),
+        note(
+          "Open Sequences or Genes to calculate a spectrum directly or save a sample.",
+        ),
         link("Genomes", "genomes"),
       );
       return;
     }
     const key = (h) => h.id + "/" + h.version;
-    const sample = select(
-      "Sample",
-      list.map((h) => [
-        key(h),
-        h.name + " · v" + h.version + " · " + fmt(h.stats.n),
-      ]),
-      id ? id + "/" + version : key(list[0]),
-    );
+    const sample = selection
+      ? null
+      : select(
+          "Sample",
+          list.map((h) => [
+            key(h),
+            h.name + " · v" + h.version + " · " + fmt(h.stats.n),
+          ]),
+          id ? id + "/" + version : key(list[0]),
+        );
     const k = select(
       "k",
       Array.from({ length: 12 }, (_, i) => [i + 1, String(i + 1)]),
-      4,
+      settings.k,
     );
     const strand = select(
       "Orientation",
@@ -1013,18 +1179,19 @@
     );
     const summary = note(""),
       output = node("section");
-    const chosen = () => list.find((h) => key(h) === sample.value);
+    const chosen = () => selection ?? list.find((h) => key(h) === sample.value);
     function reset() {
       closeLive();
       output.replaceChildren();
       const s = chosen();
       strand.options[1].disabled = s.kind !== "genes";
-      if (s.kind !== "genes") strand.value = "reference";
+      strand.value =
+        s.kind === "genes" && settings.feature ? "feature" : "reference";
       summary.textContent = [
         s.genome,
         M.types[s.kind].label,
         fmt(s.stats.n) + " elements",
-        !s.stats.n ? "Empty sample" : null,
+        !s.stats.n ? (selection ? "Empty selection" : "Empty sample") : null,
         s.kind === "sequences"
           ? "Reference sequences have no feature strand"
           : null,
@@ -1042,30 +1209,55 @@
         reset();
         const s = chosen(),
           job = (liveToken = crypto.randomUUID());
-        for (const control of [sample, k, strand, run]) control.disabled = true;
+        for (const control of [sample, k, strand, run].filter(Boolean))
+          control.disabled = true;
         try {
-          const result = await M.modules
-            .get("sampleSpectrum")
-            .compute({
-              id: s.id,
-              version: s.version,
-              k: +k.value,
-              orientation: strand.value,
-              token: job,
-            });
+          const result = await M.modules.get("sampleSpectrum").compute({
+            id: s.id,
+            version: s.version,
+            selection: selection && {
+              sourceId: s.sourceId,
+              name: s.name,
+              kind: s.kind,
+              assembly: s.assembly,
+              reference: s.reference,
+              fingerprint: s.fingerprint,
+              members: s.members.map(
+                ({ key, record, start, end, strand, segments }) => ({
+                  key,
+                  record,
+                  start,
+                  end,
+                  strand,
+                  segments,
+                }),
+              ),
+            },
+            k: +k.value,
+            orientation: strand.value,
+            token: job,
+          });
           if (liveToken !== job) return;
           spectrumView(output, result, job);
         } finally {
-          for (const control of [sample, k, strand, run])
+          for (const control of [sample, k, strand, run].filter(Boolean))
             control.disabled = false;
         }
       },
       true,
     );
-    sample.onchange = k.onchange = strand.onchange = reset;
+    if (sample) sample.onchange = reset;
+    k.onchange = () => {
+      settings.k = +k.value;
+      reset();
+    };
+    strand.onchange = () => {
+      settings.feature = strand.value === "feature";
+      reset();
+    };
     content.append(
       div(
-        field("Sample", sample),
+        ...(selection ? [] : [field("Sample", sample)]),
         field("k", k),
         field("Orientation", strand),
         run,
@@ -1275,7 +1467,7 @@
       S.revision++;
     }
   }
-  function genomeMenu(d, kind) {
+  function genomeMenu(d, kind, mod) {
     const picker = select(
       "Element type",
       [
@@ -1286,16 +1478,28 @@
       ],
       kind,
     );
-    picker.onchange = () => go(genomePath(picker.value, d));
+    picker.onchange = () =>
+      go(pathFor(picker.value, byType[picker.value]?.includes(mod) ? mod : ""));
     area.append(link(d.name, genomePath("overview", d)), picker);
+    if (byType[kind]) {
+      const modulePicker = select(
+        "Module",
+        [["", "Overview"], ...byType[kind].map((k) => [k, modules[k].label])],
+        mod || "",
+      );
+      modulePicker.onchange = () => go(pathFor(kind, modulePicker.value));
+      area.append(modulePicker);
+    }
   }
   async function route() {
     closeLive();
     const token = ++epoch;
-    const [page = "genomes", id, kind] = (
+    const [page = "genomes", id, kind, mod] = (
       location.hash.slice(1) || "genomes"
     ).split("/");
-    const top = page === "genome" ? "genomes" : page;
+    const top =
+      page === "genome" ? "genomes" : page === "kmers" ? "samples" : page;
+    document.body.dataset.module = page === "kmers" ? "kmers" : mod || "";
     document.body.dataset.section = top;
     menu.value = top;
     document.title =
@@ -1303,7 +1507,9 @@
         ? kind === "annotations"
           ? "Annotations"
           : M.types[kind]?.label || "Overview"
-        : routes[top] || "Genomes") + " · KMeromics v2";
+        : routes[top] || "Genomes") +
+      (modules[mod] ? " · " + modules[mod].label : "") +
+      " · KMeromics v2";
     nav
       .querySelectorAll("a")
       .forEach((a) => a.classList.toggle("active", a.hash === "#" + top));
@@ -1402,10 +1608,13 @@
         return;
       }
       switchSource(d);
-      genomeMenu(d, kind);
+      if (mod && !byType[kind]?.includes(mod))
+        throw Error("Module unavailable for this element type");
+      genomeMenu(d, kind, mod);
       if (kind === "overview") return overview(d);
       if (kind === "annotations") return annotations(d);
-      if (kind === "sequences") return elements(d, kind, M.sequences(d));
+      if (kind === "sequences")
+        return await elements(d, kind, M.sequences(d), null, mod);
       if (kind === "genes") {
         if (
           !d.categories.some(
@@ -1443,7 +1652,7 @@
         }
         if (token !== epoch) return;
         content.replaceChildren();
-        return elements(d, kind, catalog.data.rows, catalog.data);
+        return await elements(d, kind, catalog.data.rows, catalog.data, mod);
       }
       throw Error("Unknown page");
     } catch (e) {
@@ -1477,7 +1686,7 @@
     },
   });
   document.querySelector("footer").textContent =
-    "KMeromics v2 · Phase 1 preview · Explorer 0.3.3 · Zero-based, half-open coordinates";
+    "KMeromics v2 · Phase 2.2 preview · Explorer 0.3.3 · Zero-based, half-open coordinates";
   $("dataset-select").addEventListener("change", () => {
     area.replaceChildren();
     genomeMenu(source(), "overview");

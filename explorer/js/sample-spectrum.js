@@ -55,7 +55,7 @@
 
   E.sampleSpectrum = async (
     engine,
-    { id, version, k, orientation, token },
+    { id, version, k, orientation, token, selection },
     task,
   ) => {
     E.closeSpectrum();
@@ -66,13 +66,29 @@
         ["reference", "feature"].includes(orientation),
       "Invalid spectrum settings",
     );
-    const s = await KM.open(id, version);
+    // A live selection is scoped to this request and never published as a sample.
+    const s = selection ?? (await KM.open(id, version));
+    if (selection) {
+      const source = engine.source(selection.sourceId);
+      E.assert(
+        source.fingerprint === selection.fingerprint &&
+          source.referenceFingerprint === selection.reference &&
+          source.assembly === selection.assembly,
+        "Selection changed. Reopen the element page.",
+      );
+      id =
+        "current-" +
+        E.hashText(JSON.stringify([s.fingerprint, s.kind, s.members]));
+      version = 0;
+    }
     E.assert(s?.members?.length, "Select a non-empty saved sample");
     E.assert(
       orientation === "reference" || s.kind === "genes",
       "Sequences have no annotated strand",
     );
-    const source = await reference(engine, s);
+    const source = selection
+      ? engine.source(selection.sourceId)
+      : await reference(engine, s);
     const lengths = new Map(source.records.map((r) => [r.key, r.length]));
     const pieces = [];
     let skipped = 0,

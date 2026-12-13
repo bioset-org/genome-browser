@@ -49,3 +49,19 @@ assert.equal(
 console.log(
   "Sample model, inheritance, null/empty, types, glob, statistics and set safety passed",
 );
+
+const genes = ["+", "-", ".", "?"].map((strand,i)=>({
+  key:String(i), id:String(i), length:4+i, record:i<3?"chr1":"chr2",
+  strand, biotype:["A","B","C",null][i], evidence:i===1?"Inferred":"Annotated"
+}));
+const filtered = params => KM.select(genes,{...KM.blank(),...params}).members.map(x=>x.id);
+assert.deepEqual(filtered({strand:["+","-"],biotype:["A","B"]}),["0","1"]);
+assert.deepEqual(filtered({strand:["+","-"],biotype:["A","B"],evidence:["Annotated"]}),["0"]);
+assert.deepEqual(filtered({strand:["Unknown"]}),["2","3"]);
+assert.deepEqual(filtered({biotype:["Unknown"]}),["3"]);
+assert.deepEqual(filtered({strand:[]}),[]);
+assert.deepEqual(filtered({strand:null}),["0","1","2","3"]);
+assert.deepEqual(filtered({strand:"unknown"}),["2","3"]);
+assert.equal(KM.select(rows,{...KM.blank(),preset:"both"}).members.length,3);
+assert.equal(KM.select(rows,{...KM.blank(),group:[]}).members.length,0);
+console.log("Category OR, property AND, unknown values, legacy filters and empty selections passed");
