@@ -19,6 +19,42 @@ globalThis.Explorer = globalThis.Explorer || {};
   E.assert = (v, m) => {
     if (!v) throw Error(m);
   };
+  // A finished stage alone may display 100%. Keep raw counters intact.
+  E.progressPercent = ({ done, total }) =>
+    Number.isFinite(done) && Number.isFinite(total) && total > 0
+      ? done >= total
+        ? 100
+        : Math.max(0, Math.min(99, Math.floor((100 * done) / total)))
+      : null;
+
+  // Suppress redundant messages before they cross the Worker boundary.
+  // Leave the computation's yield and cancellation checks independent.
+  E.progressReporter = (send, now = () => performance.now()) => {
+    let last, previousPercent, sentAt;
+    return (value) => {
+      const percent = E.progressPercent(value);
+      const time = now();
+      if (
+        last &&
+        value.phase === last.phase &&
+        value.record === last.record &&
+        value.total === last.total &&
+        value.unit === last.unit &&
+        (percent === null) === (previousPercent === null)
+      ) {
+        if (percent === null) {
+          if (time - sentAt < 500) return;
+        } else if (
+          percent === previousPercent ||
+          (percent < 100 && time - sentAt < 250)
+        ) return;
+      }
+      last = value;
+      previousPercent = percent;
+      sentAt = time;
+      send(value);
+    };
+  };
   E.tick = () => new Promise((r) => setTimeout(r, 0));
   E.stable = (x) =>
     JSON.stringify(x, (_, v) =>

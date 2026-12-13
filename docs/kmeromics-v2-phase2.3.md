@@ -131,3 +131,13 @@ python3 explorer/tools/benchmark_charts.py /path/to/test-profile /tmp/chart-run.
 
 [Apache staging and rollback](kmeromics-v2-phase1.md#owner-run-apache-staging-and-rollback)
 use the existing release helper. Do not clear the library when updating.
+
+### Progress feedback
+
+Within a stage and sequence the Worker sends changed whole percentages at most
+every 250 ms, with immediate updates on transitions and completion. Unknown
+totals use a 500 ms interval. The elapsed display updates once a second.
+Cancellation checks, scientific counters and detailed timings retain their
+original precision. Run `node explorer/tests/test_progress.cjs` to replay a
+synthetic stream of 1,001 updates at 100 ms intervals (101 messages delivered).
+This measures message reduction only.

@@ -11,7 +11,9 @@ function taskFor(id) {
     signal: controller.signal,
     started: performance.now(),
     timings: { prepare_ms: 0, mask_ms: 0, compute_ms: 0, total_ms: 0 },
-    progress: (value) => postMessage({ type: "progress", id, value }),
+    progress: Explorer.progressReporter((value) =>
+      postMessage({ type: "progress", id, value }),
+    ),
   };
 }
 async function handle(method, args, task) {

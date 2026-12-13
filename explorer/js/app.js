@@ -184,17 +184,17 @@
     status(label);
     const elapsed = () =>
       ($("elapsed").textContent =
-        ((performance.now() - operation.started) / 1000).toFixed(1) +
+        Math.floor((performance.now() - operation.started) / 1000) +
         " s elapsed");
     elapsed();
-    operation.timer = setInterval(elapsed, 250);
+    operation.timer = setInterval(elapsed, 1000);
   }
   function endOperation(id, error) {
     if (operation?.id !== id) return;
     clearInterval(operation.timer);
+    const seconds = (performance.now() - operation.started) / 1000;
     $("elapsed").textContent =
-      ((performance.now() - operation.started) / 1000).toFixed(1) +
-      " s elapsed";
+      (seconds < 1 ? "<1" : Math.floor(seconds)) + " s elapsed";
     if (operation.button) operation.button.disabled = false;
     operation.feedback.textContent = error
       ? error.cancelled || error.name === "AbortError"
@@ -212,17 +212,16 @@
   function progress(value) {
     if (!operation || operation.cancelling) return;
     $("progress").hidden = false;
-    const known =
-      Number.isFinite(value.total) &&
-      value.total > 0 &&
-      Number.isFinite(value.done);
-    if (known) $("progress").value = Math.min(1, value.done / value.total);
-    else $("progress").removeAttribute("value");
+    const percent = E.progressPercent(value);
+    const bar = $("progress");
+    if (percent === null) bar.removeAttribute("value");
+    else if (!bar.hasAttribute("value") || bar.value !== percent / 100)
+      bar.value = percent / 100;
     const text =
       (value.phase || "Processing") +
       (value.record ? " · " + displayRecord(value.record) : "") +
-      (known
-        ? ` · ${((100 * value.done) / value.total).toFixed(1)}% · ${fmt(value.done)} / ${fmt(value.total)} ${value.unit || "bp"}`
+      (percent !== null
+        ? ` · ${percent}% · ${fmt(value.done)} / ${fmt(value.total)} ${value.unit || "bp"}`
         : "") +
       (value.bases !== undefined
         ? ` · ${fmt(value.bases)} bp processed`
