@@ -8,6 +8,7 @@ genome files are distributed in this build.
 
 ## Use
 
+See [Phase 2.3](kmeromics-v2-phase2.3.md) for interactive charts.
 See [Phase 2.2](kmeromics-v2-phase2.2.md) for the current element menus and filters.
 
 Extract the complete ZIP and open explorer/v2.html directly. For a source
@@ -186,7 +187,7 @@ for name in foundation engine advanced views worker source_feedback local_codec 
 do
   node "explorer/tests/test_${name}.cjs" || exit 1
 done
-python3 explorer/tools/package.py --output /tmp/kmeromics-v2-phase2.2.zip
+python3 explorer/tools/package.py --output /tmp/kmeromics-v2-phase2.3.zip
 ```
 
 ## Owner-run Apache staging and rollback
@@ -200,15 +201,15 @@ activation. Staging leaves the current release active.
 ```sh
 set -eu
 cd /root/projects/kmeromics-map-releases/explorer-application
-archive=kmeromics-v2-phase2.2.zip
+archive=kmeromics-v2-phase2.3.zip
 sha256sum -c "$archive.sha256"
 helper=/root/projects/genome-browser/explorer/deploy/release.py
 root=/srv/kmeromics-explorer
 sudo python3 "$helper" --root "$root" status
 sudo python3 "$helper" --root "$root" stage --archive "$PWD/$archive" \
-  --sha256 "$(sha256sum "$archive" | cut -d' ' -f1)" --version kmeromics-v2-phase2.2
-test -f "$root/releases/kmeromics-v2-phase2.2/explorer/v2.html"
-cat "$root/releases/kmeromics-v2-phase2.2/VERSION.json"
+  --sha256 "$(sha256sum "$archive" | cut -d' ' -f1)" --version kmeromics-v2-phase2.3
+test -f "$root/releases/kmeromics-v2-phase2.3/explorer/v2.html"
+cat "$root/releases/kmeromics-v2-phase2.3/VERSION.json"
 ```
 
 Only after approval, in the same shell, switch the Explorer application alias.
@@ -216,7 +217,7 @@ This switches all assets under that alias. The Genome Browser document root
 and research package paths are separate. No Apache reconfiguration is required.
 
 ```sh
-sudo python3 "$helper" --root "$root" activate kmeromics-v2-phase2.2
+sudo python3 "$helper" --root "$root" activate kmeromics-v2-phase2.3
 curl -fsS https://gmap.bioset.org/explorer/explorer/v2.html | grep 'KMeromics v2'
 curl -fsS https://gmap.bioset.org/explorer/explorer/index.html -o /dev/null
 ```

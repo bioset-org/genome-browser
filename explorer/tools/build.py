@@ -9,7 +9,7 @@ for name,row in manifest['files'].items():
 parts=['var window=globalThis;']
 for file,name in [('scalar.js','KmeromicsScalar'),('simd.js','KmeromicsSIMD')]:parts.extend([(vendor/file).read_text(),f'globalThis.{name}=KmeromicsCore;'])
 parts.append((vendor/'adapter.js').read_text())
-for path in ['browser/js/profiles.js','browser/js/sequence.js','browser/js/catalog.js','browser/js/compact.js','browser/js/data.js','explorer/js/common.js','explorer/js/hash.js','explorer/js/sources.js','explorer/js/library.js','explorer/js/annotations.js','explorer/js/annotation-quality.js','explorer/js/local-annotations.js','explorer/js/engine.js','explorer/js/advanced.js','explorer/js/feature-strand.js','explorer/js/export.js','explorer/js/views.js','explorer/js/elements.js','explorer/js/samples.js','explorer/js/sample-spectrum.js','explorer/js/worker.js']:
+for path in ['browser/js/profiles.js','browser/js/sequence.js','browser/js/catalog.js','browser/js/compact.js','browser/js/data.js','explorer/js/common.js','explorer/js/hash.js','explorer/js/sources.js','explorer/js/library.js','explorer/js/annotations.js','explorer/js/annotation-quality.js','explorer/js/local-annotations.js','explorer/js/engine.js','explorer/js/advanced.js','explorer/js/feature-strand.js','explorer/js/export.js','explorer/js/views.js','explorer/js/elements.js','explorer/js/samples.js','explorer/js/sample-spectrum.js','explorer/js/spectrum-order.js','explorer/js/worker.js']:
  p=root/path
  if p.exists():parts.append(p.read_text())
 (out/'worker-bundle.js').write_text('globalThis.ExplorerWorkerSource='+json.dumps('\n'.join(parts))+';\n')
@@ -18,7 +18,7 @@ html=(root/'browser/index.html').read_text().replace('<head>','<head><base href=
 print(out)
 
 # A second entry point shares the original import and analysis controls.
-v2=(app/'index.html').read_text().replace('<title>Kmeromics Explorer</title>', '<title>KMeromics v2</title>\n    <link rel="stylesheet" href="css/v2.css" />').replace('<body>', '<body class="v2">').replace('<script src="js/app.js"></script>', '<script src="js/app.js"></script>\n    <script src="js/samples.js"></script>\n    <script src="js/v2.js"></script>')
+v2=(app/'index.html').read_text().replace('<title>Kmeromics Explorer</title>', '<title>KMeromics v2</title>\n    <link rel="stylesheet" href="css/v2.css" /><link rel="stylesheet" href="css/charts.css" />').replace('<body>', '<body class="v2">').replace('<script src="js/app.js"></script>', '<script src="js/app.js"></script>\n    <script src="js/samples.js"></script>\n    <script src="js/charts.js"></script>\n    <script src="js/v2.js"></script>')
 # Version static requests when the same origin previously served classic assets.
 # Query strings preserve relative paths and are ignored by the offline cache.
 import re

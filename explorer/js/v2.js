@@ -139,17 +139,20 @@
     }
     return grid;
   }
-  function bars(pairs, denominator) {
-    const chart = node("div", null, "km-bars"),
-      max = denominator || Math.max(1, ...pairs.map((p) => p[1]));
-    for (const [label, n] of pairs) {
-      const bar = node("i");
-      bar.style.width = (100 * n) / max + "%";
-      const rail = node("span");
-      rail.append(bar);
-      chart.append(node("span", label), rail, node("b", fmt(n)));
-    }
-    return chart;
+  function bars(pairs, maximum, denominator, legend = "Reference sequences") {
+    const total = denominator ?? pairs.reduce((sum, [, n]) => sum + n, 0);
+    return KMCharts.chart({
+      type: "horizontal",
+      maximum,
+      legend: legend + " · share of " + fmt(total),
+      items: pairs.map(([label, value]) => {
+        const display =
+          fmt(value) +
+          " · " +
+          (total ? fmt((100 * value) / total) + "%" : "NA");
+        return { label, value, display, detail: display + " of " + fmt(total) };
+      }),
+    });
   }
   function lengths(rows, max) {
     if (!rows.length) return note("Empty selection");
@@ -159,6 +162,8 @@
         .compute(rows, max)
         .map(([a, b, n]) => [fmt(a) + "–" + fmt(b), n]),
       rows.length,
+      rows.length,
+      "Length intervals · bp",
     );
   }
   // Only a page is mounted. Selection always addresses the full matching collection.
@@ -183,7 +188,7 @@
         : [
             ["id", "Sequence ID"],
             ["length", "Length (bp)"],
-            ["group", "Type"],
+            ...(toggle ? [] : [["group", "Type"]]),
             ["name", "Header"],
           ];
     let page = paging.page || 0;
@@ -218,6 +223,8 @@
     function paint() {
       const n = +size.value;
       page = Math.max(0, Math.min(page, Math.ceil(rows.length / n) - 1));
+      tools.hidden = rows.length <= 25;
+      prev.hidden = next.hidden = info.hidden = rows.length <= n;
       paging.size = n;
       paging.page = page;
       const start = n * page;
@@ -360,33 +367,53 @@
         describeValue(v).toLowerCase().includes(search.value.toLowerCase()),
       );
       box.replaceChildren();
-      for (const value of matches.slice(offset, offset + 24)) {
-        const n = counts.get(value) || 0,
-          check = input(describeValue(value), "", "checkbox"),
-          label = node("label"),
-          rail = node("span", null, "km-rail"),
-          bar = node("i");
-        check.checked = chosen.has(value);
-        check.onchange = () => {
-          if (check.checked) chosen.add(value);
-          else chosen.delete(value);
-          update();
-        };
-        bar.style.width = (before.length ? (100 * n) / before.length : 0) + "%";
-        rail.append(bar);
-        label.append(
-          check,
-          node("span", describeValue(value)),
-          rail,
-          node(
-            "b",
+      const items = matches.slice(offset, offset + 24).map((value) => {
+        const n = counts.get(value) || 0;
+        const display =
+          fmt(n) +
+          " · " +
+          (before.length ? fmt((100 * n) / before.length) + "%" : "—");
+        return {
+          label: describeValue(value),
+          key: value,
+          display,
+          value: n,
+          active: chosen.has(value),
+          detail:
             fmt(n) +
-              " · " +
-              (before.length ? fmt((100 * n) / before.length) + "%" : "—"),
-          ),
-        );
-        box.append(label);
-      }
+            " elements · " +
+            (before.length
+              ? KMCharts.number((100 * n) / before.length) + "%"
+              : "NA") +
+            " · " +
+            (chosen.has(value) ? "Checked" : "Unchecked"),
+        };
+      });
+      const toggle = (d) => {
+        if (chosen.has(d.key)) chosen.delete(d.key);
+        else chosen.add(d.key);
+        draw();
+      };
+      box.append(
+        KMCharts.chart({
+          type: "horizontal",
+          items,
+          maximum: before.length,
+          legend:
+            "Elements · share of " +
+            fmt(before.length) +
+            " available · grey = unchecked",
+          checkbox: (d) => {
+            const check = input(d.label, "", "checkbox");
+            check.checked = d.active;
+            check.onchange = () => toggle(d);
+            return check;
+          },
+          actions: (d) => [
+            button(d.active ? "Uncheck value" : "Check value", () => toggle(d)),
+          ],
+        }),
+      );
       prev.disabled = !offset;
       next.disabled = offset + 24 >= matches.length;
       info.textContent = matches.length
@@ -439,7 +466,322 @@
     draw();
     return () => ({ [key]: [...chosen] });
   }
-  function propertyPage(mod, rows, f, before, selected) {
+  const chartSettings = new WeakMap();
+  function controls(...items) {
+    const root = node("div", null, "viz-controls");
+    root.append(...items);
+    return root;
+  }
+  function sequenceLabel(o) {
+    const match = o.name?.match(/\bchromosome\s+([0-9]+|[IVX]+|Y)\b/i);
+    const organelle = o.name?.match(/\b(mitochondrion|chloroplast|plastid)\b/i);
+    return organelle
+      ? organelle[1][0].toUpperCase() + organelle[1].slice(1)
+      : match
+        ? "Chromosome " + match[1]
+        : o.id;
+  }
+  function lengthViews(kind, rows, before, f) {
+    const box = node("section", null, "viz-panel");
+    const preferences = chartSettings.get(f) || {
+      scale: kind === "genes" ? "log" : "linear",
+      mode: "auto",
+      unit: "count",
+      bins: "",
+      lo: "",
+      hi: "",
+    };
+    chartSettings.set(f, preferences);
+    const mode = select(
+      "Length view",
+      [
+        ["auto", "Automatic"],
+        ["bars", "Individual lengths"],
+        ["bins", "Histogram"],
+      ],
+      preferences.mode,
+    );
+    const scale = select(
+      "Length scale",
+      [
+        ["linear", "Linear"],
+        ["log", "Logarithmic"],
+      ],
+      preferences.scale,
+    );
+    const unit = select(
+      "Histogram values",
+      [
+        ["count", "Elements"],
+        ["share", "Share (%)"],
+      ],
+      preferences.unit,
+    );
+    const bins = input("Bins", preferences.bins, "number"),
+      lo = input("Display minimum bp", preferences.lo, "number"),
+      hi = input("Display maximum bp", preferences.hi, "number");
+    bins.min = 1;
+    bins.max = 100;
+    bins.placeholder = "Automatic";
+    for (const c of [lo, hi]) {
+      c.min = 1;
+      c.placeholder = "Auto";
+    }
+    const body = node("div");
+    for (const c of [bins, lo, hi])
+      c.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          try {
+            refresh();
+          } catch (error) {
+            fail(error);
+          }
+        }
+      };
+    function refresh() {
+      for (const c of [bins, lo, hi]) if (!c.reportValidity()) return;
+      if (lo.value && hi.value && +lo.value > +hi.value)
+        throw Error("Display minimum exceeds maximum.");
+      Object.assign(preferences, {
+        mode: mode.value,
+        scale: scale.value,
+        unit: unit.value,
+        bins: bins.value,
+        lo: lo.value,
+        hi: hi.value,
+      });
+      draw();
+    }
+    box.append(
+      details(
+        "Chart settings",
+        controls(
+          ...(kind === "sequences" ? [field("View", mode)] : []),
+          field("Length scale", scale),
+          field("Histogram values", unit),
+          field("Bins", bins),
+          field("Display min · bp", lo),
+          field("Display max · bp", hi),
+          button("Update chart", refresh),
+          button("Reset display", () => {
+            bins.value = lo.value = hi.value = "";
+            mode.value = "auto";
+            unit.value = "count";
+            scale.value = kind === "genes" ? "log" : "linear";
+            refresh();
+          }),
+        ),
+      ),
+      body,
+    );
+    const ids = f.ids === null ? null : new Set(f.ids);
+    function range(a, b) {
+      f.min = String(a);
+      f.max = String(b);
+      route();
+    }
+    function individual(group, all, subset) {
+      const max = all.reduce((m, o) => Math.max(m, o.length), 1);
+      const divisor = max >= 1e6 ? 1e6 : max >= 1000 ? 1000 : 1;
+      const u = divisor === 1e6 ? "Mb" : divisor === 1000 ? "kb" : "bp";
+      const log = preferences.scale === "log";
+      const size = (n) =>
+        (divisor === 1 ? fmt(n) : (n / divisor).toFixed(2)) + " " + u;
+      const area = node("div");
+      let start = 0;
+      const page = () => {
+        const items = subset.slice(start, start + 20).map((o) => ({
+          label: sequenceLabel(o),
+          value: o.length,
+          display: size(o.length),
+          record: o,
+          active: !ids || ids.has(o.key),
+          detail:
+            o.id +
+            " · " +
+            fmt(o.length) +
+            " bp · " +
+            (ids && !ids.has(o.key) ? "Excluded" : "Included"),
+        }));
+        area.replaceChildren(
+          KMCharts.chart({
+            type: "horizontal",
+            items,
+            maximum: max,
+            legend:
+              group +
+              " · independent " +
+              preferences.scale +
+              " scale · " +
+              (log ? "1 bp" : "0") +
+              " – " +
+              size(max) +
+              " · grey = excluded by ID",
+            scale: log ? (x) => Math.log10(x) : (x) => x,
+            actions: (d) => [
+              button(d.active ? "Exclude sequence" : "Include sequence", () => {
+                const set = new Set(f.ids ?? rows.map((o) => o.key));
+                if (d.active) set.delete(d.record.key);
+                else set.add(d.record.key);
+                f.ids = [...set];
+                route();
+              }),
+              button("Only this sequence", () => {
+                f.ids = [d.record.key];
+                route();
+              }),
+            ],
+          }),
+        );
+        if (subset.length > 20) {
+          const prev = button("Earlier lengths", () => {
+              start -= 20;
+              page();
+            }),
+            next = button("More lengths", () => {
+              start += 20;
+              page();
+            });
+          prev.disabled = !start;
+          next.disabled = start + 20 >= subset.length;
+          area.append(
+            div(
+              prev,
+              note(
+                start +
+                  1 +
+                  "–" +
+                  Math.min(start + 20, subset.length) +
+                  " / " +
+                  subset.length,
+              ),
+              next,
+            ),
+          );
+        }
+      };
+      page();
+      body.append(area);
+    }
+    function histogram(group, all) {
+      if (!all.length) {
+        body.append(note(group + " · No elements before the length filter"));
+        return;
+      }
+      const min =
+        +preferences.lo ||
+        all.reduce((a, o) => Math.min(a, o.length), Infinity);
+      const max =
+        +preferences.hi || all.reduce((a, o) => Math.max(a, o.length), 1);
+      const n =
+        +preferences.bins ||
+        Math.min(60, Math.max(4, Math.ceil(Math.cbrt(all.length) * 2)));
+      const relative = preferences.unit === "share",
+        lower = +f.min || 0,
+        upper = f.max === "" ? Infinity : +f.max;
+      const items =
+        max < min
+          ? []
+          : KMCharts.histogram(
+              all,
+              min,
+              max,
+              n,
+              preferences.scale === "log",
+            ).map(({ a, b, count }) => {
+              const pct = (100 * count) / all.length;
+              return {
+                label: fmt(a) + "–" + fmt(b) + " bp",
+                tick: fmt(a),
+                value: relative ? pct : count,
+                a,
+                b,
+                active:
+                  b < lower || a > upper
+                    ? false
+                    : a < lower || b > upper
+                      ? "partial"
+                      : true,
+                detail:
+                  fmt(count) +
+                  " elements · " +
+                  KMCharts.number(pct) +
+                  "% of " +
+                  fmt(all.length),
+              };
+            });
+      body.append(
+        KMCharts.chart({
+          type: "histogram",
+          items,
+          unit: relative ? "Share (%)" : "Elements",
+          wholeTicks: !relative,
+          axis:
+            "Lower edge · bp · " +
+            preferences.scale +
+            " · inclusive through " +
+            fmt(max) +
+            " bp",
+          legend:
+            group +
+            " · before length filter · " +
+            fmt(all.length) +
+            " elements · " +
+            fmt(items.length) +
+            " bins" +
+            (f.min || f.max ? " · grey outside, amber partial" : ""),
+          actions: (d) => [
+            button("Use interval", () => range(d.a, d.b)),
+            ...(f.min || f.max
+              ? [
+                  button("Extend range", () =>
+                    range(
+                      lower ? Math.min(lower, d.a) : "",
+                      upper === Infinity ? "" : Math.max(upper, d.b),
+                    ),
+                  ),
+                ]
+              : []),
+          ],
+        }),
+      );
+    }
+    function draw() {
+      body.replaceChildren();
+      if (kind === "genes") {
+        histogram("Genes", before);
+        return;
+      }
+      const available = M.select(rows, { ...f, ids: null }).members;
+      for (const group of M.groups) {
+        const all = available.filter((o) => o.group === group),
+          population = before.filter((o) => o.group === group);
+        if (!all.length && !population.length) continue;
+        if (
+          preferences.mode === "bins" ||
+          !all.length ||
+          (preferences.mode === "auto" &&
+            Math.max(all.length, population.length) > 20)
+        )
+          histogram(group, population);
+        else
+          individual(
+            group,
+            all,
+            all.filter(
+              (o) =>
+                o.length >= (+preferences.lo || 0) &&
+                o.length <= (+preferences.hi || Infinity),
+            ),
+          );
+      }
+      if (!body.childElementCount) body.append(note("No matching sequences"));
+    }
+    draw();
+    return box;
+  }
+  function propertyPage(mod, rows, f, before, selected, kind) {
     const { category } = modules[mod],
       form = node("form", null, "km-property");
     content.append(
@@ -469,7 +811,7 @@
       distribution.append(
         node("h2", "Length before this filter · bp"),
         report(stats),
-        lengths(before, stats.max),
+        lengthViews(kind, rows, before, f),
       );
       read = () => {
         if (max.value !== "" && +min.value > +max.value)
@@ -569,6 +911,7 @@
         f,
         pick(without(f, mod)).members,
         view.members,
+        kind,
       );
     const results = node("div"),
       folded = new Map(),
@@ -630,6 +973,9 @@
               }),
             ),
           ),
+        );
+        results.append(
+          lengthViews(kind, rows, pick(without(f, "length")).members, f),
         );
         if (kind === "genes") {
           const refs = new Map();
@@ -709,6 +1055,8 @@
             .slice(offset, offset + 25)
             .map(([k, n]) => [k.replace(/^user\|/, ""), n]),
           pairs[0]?.[1],
+          pairs.reduce((sum, [, n]) => sum + n, 0),
+          "Genes per reference",
         ),
       );
       if (pairs.length > 25) root.append(div(prev, next));
@@ -1239,6 +1587,10 @@
           });
           if (liveToken !== job) return;
           spectrumView(output, result, job);
+          $("status").textContent =
+            "Spectrum ready · " +
+            fmt(result.metadata.starts) +
+            " eligible starts";
         } finally {
           for (const control of [sample, k, strand, run].filter(Boolean))
             control.disabled = false;
@@ -1313,7 +1665,70 @@
         ),
       ),
     );
-    const box = node("div", null, "km-table"),
+    const view = select(
+      "Spectrum view",
+      [
+        ["table", "Table"],
+        ["bar", "Bar chart"],
+        ["line", "Line chart"],
+        ...(m.k >= 2 && m.k <= 4 ? [["heatmap", "Heatmap"]] : []),
+      ],
+      "table",
+    );
+    const metric = select(
+      "Displayed value",
+      [
+        ["count", "Absolute count"],
+        ["frequency", "Frequency"],
+        ["percent", "Frequency (%)"],
+      ],
+      "count",
+    );
+    const sort = select(
+      "Table order",
+      [
+        ["alphabetical", "Alphabetical"],
+        ["ascending", "Count ↑"],
+        ["descending", "Count ↓"],
+        ["freq-up", "Frequency ↑"],
+        ["freq-down", "Frequency ↓"],
+      ],
+      "alphabetical",
+    );
+    const scope = select(
+      "Words displayed",
+      [
+        ...(m.k <= 4 ? [["all", "Full spectrum"]] : []),
+        ["top", "Most common detected"],
+        ["least", "Least common detected"],
+        ["words", "Specified words"],
+        ["range", "Alphabetical range"],
+      ],
+      m.k <= 4 ? "all" : "top",
+    );
+    const limit = input("Number of words", 20, "number"),
+      first = input("First rank", 1, "number"),
+      words = input("Words", "A".repeat(m.k));
+    limit.min = first.min = 1;
+    limit.max = 256;
+    first.max = m.possible;
+    const limitLabel = field("Number · 1–256", limit),
+      firstLabel = field("First rank · 1-based", first),
+      wordsLabel = field("Words · space or comma", words);
+    const options = details(
+      "Chart settings",
+      controls(
+        field("Words displayed", scope),
+        limitLabel,
+        firstLabel,
+        wordsLabel,
+        button("Update chart", () => display()),
+      ),
+    );
+    const orderLabel = field("Sort", sort),
+      metricLabel = field("Value", metric);
+    const host = node("div"),
+      box = node("div", null, "km-table"),
       wrap = node("div", null, "km-scroll"),
       table = node("table");
     const total = Math.ceil(m.possible / 50),
@@ -1321,38 +1736,49 @@
     number.min = 1;
     number.max = total;
     number.style.width = "8em";
-    let page = 1;
-    const prev = button("Previous", () => change(page - 1)),
-      next = button("Next", () => change(page + 1));
-    async function change(n) {
-      if (!Number.isInteger(n) || n < 1 || n > total) {
-        number.value = page;
-        throw Error("Enter a page between 1 and " + total);
-      }
-      const data = await app.request("samplePage", {
-        token,
-        offset: (n - 1) * 50,
-      });
-      if (token === liveToken) paint(data, n);
-    }
+    let page = 1,
+      serial = 0;
+    const prev = button("Previous", () => display(page - 1)),
+      next = button("Next", () => display(page + 1));
+    if (total > 1)
+      box.append(
+        div(
+          prev,
+          field("Page of " + fmt(total), number),
+          button("Go", () => display(+number.value)),
+          next,
+        ),
+      );
+    wrap.append(table);
+    box.append(wrap);
+    output.append(
+      controls(
+        field("View", view),
+        orderLabel,
+        metricLabel,
+        button("Export full TSV", () =>
+          app.exportResult({ kind: "sample-spectrum", token, format: "tsv" }),
+        ),
+      ),
+      options,
+      host,
+    );
     function paint(data, n) {
       number.value = page = n;
       prev.disabled = n === 1;
       next.disabled = n === total;
       table.replaceChildren();
-      const header = table.createTHead().insertRow(),
+      const head = table.createTHead().insertRow(),
         body = table.createTBody();
-      header.append(
-        node("th", "K-mer"),
-        node("th", "Count"),
-        node("th", "Frequency"),
-      );
+      for (const label of ["K-mer", "Count", "Frequency", "Frequency (%)"])
+        head.append(node("th", label));
       for (const [word, count, freq] of data) {
         const row = body.insertRow();
         row.insertCell().textContent = word;
         for (const v of [
           fmt(count),
           freq == null ? "NA" : String(+freq.toPrecision(7)),
+          freq == null ? "NA" : String(+(100 * freq).toPrecision(7)),
         ]) {
           const cell = row.insertCell();
           cell.className = "km-number";
@@ -1360,22 +1786,124 @@
         }
       }
       wrap.scrollTop = 0;
+      host.replaceChildren(box);
     }
-    wrap.append(table);
-    box.append(
-      div(
-        prev,
-        field("Page of " + fmt(total), number),
-        button("Go", () => change(+number.value)),
-        next,
-        button("Export full TSV", () =>
-          app.exportResult({ kind: "sample-spectrum", token, format: "tsv" }),
-        ),
-      ),
-      wrap,
-    );
-    output.append(box);
-    paint(rows, 1);
+    function config() {
+      const tab = view.value === "table",
+        heat = view.value === "heatmap";
+      orderLabel.hidden = !tab;
+      metricLabel.hidden = tab;
+      options.hidden = tab || heat;
+      limitLabel.hidden = ["all", "words"].includes(scope.value);
+      firstLabel.hidden = scope.value !== "range";
+      wordsLabel.hidden = scope.value !== "words";
+    }
+    async function display(n = 1, initial = false) {
+      config();
+      if (!Number.isInteger(n) || n < 1 || n > total) {
+        number.value = page;
+        throw Error("Enter a page between 1 and " + total);
+      }
+      const seq = ++serial,
+        type = view.value,
+        tab = type === "table",
+        heat = type === "heatmap";
+      let order = tab
+        ? { "freq-up": "ascending", "freq-down": "descending" }[sort.value] ||
+          sort.value
+        : heat
+          ? "all"
+          : scope.value;
+      const requested = order;
+      const args = { token, order, offset: 0, limit: tab ? 50 : 256 };
+      if (tab) args.offset = (n - 1) * 50;
+      else if (order === "words")
+        args.words = [
+          ...new Set(
+            words.value
+              .toUpperCase()
+              .split(/[\s,]+/)
+              .filter(Boolean),
+          ),
+        ];
+      else if (order !== "all") {
+        args.limit = +limit.value;
+        if (order === "range") args.offset = +first.value - 1;
+      }
+      if (["all", "range"].includes(order)) args.order = "alphabetical";
+      host.replaceChildren(note("Reading spectrum…"));
+      try {
+        const data = initial ? rows : await app.request("spectrumSlice", args);
+        if (liveToken !== token || seq !== serial) return;
+        if (tab) {
+          paint(data, n);
+          return;
+        }
+        if (!data.length) {
+          host.replaceChildren(note("No detected words."));
+          return;
+        }
+        const unit = metric.selectedOptions[0].textContent;
+        const items = data.map(([label, count, f]) => ({
+          label,
+          value:
+            metric.value === "count"
+              ? count
+              : f == null
+                ? null
+                : f * (metric.value === "percent" ? 100 : 1),
+          detail:
+            "Count " +
+            fmt(count) +
+            " · Frequency " +
+            (f == null ? "NA" : String(f) + " · " + f * 100 + "%") +
+            (count === 0 ? " · Absent" : ""),
+        }));
+        const orderText = {
+          all: "Full spectrum · alphabetical",
+          range: "Alphabetical from rank " + fmt(args.offset + 1),
+          top: "Count descending · detected only",
+          least: "Count ascending · detected only",
+          words: "Input order",
+        }[requested];
+        const split = Math.floor(m.k / 2);
+        const labels = (k) =>
+          Array.from({ length: 4 ** k }, (_, i) => Explorer.word(i, k));
+        const chart = KMCharts.chart({
+          type,
+          items,
+          unit,
+          wholeTicks: metric.value === "count" && !heat,
+          legend:
+            (heat ? "Rows: prefix · columns: suffix" : orderText) +
+            " · " +
+            fmt(data.length) +
+            " / " +
+            fmt(m.possible) +
+            " words",
+          axis: "K-mer · " + orderText,
+          ...(heat
+            ? { columns: labels(m.k - split), rows: labels(split) }
+            : {}),
+        });
+        host.replaceChildren(chart);
+        if (type === "line")
+          host.append(
+            note(
+              "Adjacent points follow the displayed order only. They do not imply a genomic or biological relationship.",
+            ),
+          );
+      } catch (e) {
+        if (token === liveToken && seq === serial)
+          host.replaceChildren(note(e.message));
+      }
+    }
+    view.onchange =
+      metric.onchange =
+      sort.onchange =
+      scope.onchange =
+        () => display();
+    display(1, true);
   }
   function annotationStats(d) {
     const reports = (d.annotationReports || []).filter(
@@ -1686,7 +2214,7 @@
     },
   });
   document.querySelector("footer").textContent =
-    "KMeromics v2 · Phase 2.2 preview · Explorer 0.3.3 · Zero-based, half-open coordinates";
+    "KMeromics v2 · Phase 2.3 preview · Explorer 0.3.3 · Zero-based, half-open coordinates";
   $("dataset-select").addEventListener("change", () => {
     area.replaceChildren();
     genomeMenu(source(), "overview");

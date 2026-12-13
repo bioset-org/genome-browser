@@ -18,6 +18,8 @@ async function handle(method, args, task) {
   switch (method) {
     case "sampleSpectrum":
       return Explorer.sampleSpectrum(service, args, task);
+    case "spectrumSlice":
+      return Explorer.spectrumSlice(args, task);
     case "samplePage":
       return Explorer.samplePage(args);
     case "closeSpectrum":

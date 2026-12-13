@@ -1,0 +1,152 @@
+{
+  "operations": [
+    {
+      "method": "sampleSpectrum",
+      "order": null,
+      "elapsed_ms": 12599.5
+    },
+    {
+      "method": "spectrumSlice",
+      "order": "descending",
+      "elapsed_ms": 489.59999999403954,
+      "rows": 50
+    },
+    {
+      "method": "spectrumSlice",
+      "order": "top",
+      "elapsed_ms": 777.6000000014901,
+      "rows": 20
+    },
+    {
+      "method": "spectrumSlice",
+      "order": "least",
+      "elapsed_ms": 523.7999999970198,
+      "rows": 20
+    },
+    {
+      "method": "spectrumSlice",
+      "order": "alphabetical",
+      "elapsed_ms": 0.30000000447034836,
+      "rows": 20
+    },
+    {
+      "method": "spectrumSlice",
+      "order": "alphabetical",
+      "elapsed_ms": 0.30000000447034836,
+      "rows": 20
+    },
+    {
+      "method": "spectrumSlice",
+      "order": "alphabetical",
+      "elapsed_ms": 0.20000000298023224,
+      "rows": 20
+    },
+    {
+      "method": "spectrumSlice",
+      "order": "words",
+      "elapsed_ms": 0.3999999985098839,
+      "rows": 1
+    }
+  ],
+  "summary": {
+    "core": "b42e491c6ea5d5abb6420c0087ac6297c87610b4",
+    "sample": "current-8cb2d36186b4ac83ee19a823f2b70efe92f23e071dadeed9448e11c5d32ac960",
+    "version": 0,
+    "name": "Current selection",
+    "kind": "sequences",
+    "assembly": "GCF_000001735.4",
+    "reference": "a182f3c71662973dc636cacd7722588c9bbe3c8ea6ce62b1bae7dac940545d47",
+    "fingerprint": "b841471f94fb98d598e294ca87c1f19caa2e585a7e26e0d1a864b5333ef8ca0c",
+    "k": 12,
+    "orientation": "reference",
+    "possible": 16777216,
+    "detected": 14279992,
+    "absent": 2497224,
+    "elements": 7,
+    "skipped": 0,
+    "bases": 119668634,
+    "starts": 119479919,
+    "frequency": "count / eligible starts across independent segments",
+    "timings": {
+      "prepare_ms": 2463.000000014901,
+      "mask_ms": 0,
+      "compute_ms": 10007.999999985099,
+      "total_ms": 12598.60000000149,
+      "init_ms": 357.59999999403954,
+      "local_block_read_ms": 2138.0999998748302,
+      "wasm_feed_ms": 9650.39999999106,
+      "wasm_input_prepare_ms": 258.1000000536442,
+      "wasm_finish_ms": 0,
+      "summary_ms": 127.60000000149012
+    },
+    "core_bytes": 134218256,
+    "wasm_heap_bytes": 161218560
+  },
+  "browser": "151.0.7922.34",
+  "runs": [
+    {
+      "action": "k12",
+      "elapsed_ms": 12938.3,
+      "rss_start": 167088128,
+      "peak_renderer_rss": 335609856,
+      "marks": 0,
+      "table_rows": 50
+    },
+    {
+      "action": "Descending",
+      "elapsed_ms": 812.5,
+      "rss_start": 324202496,
+      "peak_renderer_rss": 329474048,
+      "marks": 0,
+      "table_rows": 50
+    },
+    {
+      "action": "Top",
+      "elapsed_ms": 810.8,
+      "rss_start": 329736192,
+      "peak_renderer_rss": 331759616,
+      "marks": 20,
+      "table_rows": 0
+    },
+    {
+      "action": "Least",
+      "elapsed_ms": 809.2,
+      "rss_start": 331804672,
+      "peak_renderer_rss": 334577664,
+      "marks": 20,
+      "table_rows": 0
+    },
+    {
+      "action": "Range",
+      "elapsed_ms": 44.4,
+      "rss_start": 334233600,
+      "peak_renderer_rss": 335302656,
+      "marks": 20,
+      "table_rows": 0
+    },
+    {
+      "action": "Line",
+      "elapsed_ms": 29.6,
+      "rss_start": 335286272,
+      "peak_renderer_rss": 336039936,
+      "marks": 20,
+      "table_rows": 0
+    },
+    {
+      "action": "Percent",
+      "elapsed_ms": 30.3,
+      "rss_start": 336056320,
+      "peak_renderer_rss": 336437248,
+      "marks": 20,
+      "table_rows": 0
+    },
+    {
+      "action": "Specified",
+      "elapsed_ms": 30.0,
+      "rss_start": 336453632,
+      "peak_renderer_rss": 336719872,
+      "marks": 1,
+      "table_rows": 0
+    }
+  ]
+}

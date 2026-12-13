@@ -1,0 +1,313 @@
+.viz,
+.viz-panel {
+  min-width: 0;
+  max-width: 100%;
+  margin: 12px 0;
+  color: #183e35;
+}
+.viz-panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.viz-caption,
+.viz-unit,
+.viz-key,
+.viz-info {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 6px 0;
+  color: #45645b;
+}
+.viz-caption {
+  font-weight: 600;
+}
+.viz-info:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  background: #edf6f2;
+  border-left: 3px solid #0d705a;
+  padding: 8px;
+}
+.viz-info strong {
+  color: #0b5b46;
+}
+.viz-info span {
+  flex: 1 1 170px;
+}
+.viz-scroll {
+  overflow: auto;
+  min-width: 0;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.viz .viz-mark {
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  box-shadow: none;
+  cursor: pointer;
+}
+.viz .viz-mark:is(:hover, :focus-visible, [aria-current]) {
+  outline: 2px solid #c58520;
+  outline-offset: -2px;
+  background-color: #c5852014;
+}
+.viz-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.viz-row input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.viz-row .viz-mark {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(80px, 24%) 1fr auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 42px;
+  text-align: left;
+  padding: 4px;
+}
+.viz-label {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.viz-track {
+  height: 13px;
+  border-radius: 3px;
+  background: #edf3f0;
+}
+.viz-track:before {
+  content: "";
+  display: block;
+  height: 100%;
+  width: var(--amount);
+  background: var(--viz-ink, #15806a);
+  border-radius: 3px;
+}
+.viz-mark b {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.viz-mark.muted {
+  --viz-ink: #aab9b6;
+}
+.viz-mark.partial {
+  --viz-ink: #b47b1f;
+}
+.viz-matrix {
+  display: grid;
+  gap: 2px;
+  font: 12px monospace;
+  align-items: center;
+  text-align: center;
+  max-width: 770px;
+}
+.viz-matrix .viz-mark {
+  height: 36px;
+  font-size: 12px;
+}
+.viz-key {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.viz-key i {
+  width: min(40%, 220px);
+  height: 10px;
+  background: linear-gradient(to right, rgb(225, 244, 240), rgb(7, 100, 80));
+}
+.viz-layout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.viz-layout .viz-scroll {
+  padding-top: 8px;
+}
+.viz-ticks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: end;
+  font-size: 11px;
+  line-height: 16px;
+  height: calc(var(--height) + 16px);
+  font-variant-numeric: tabular-nums;
+}
+.viz-band {
+  height: var(--height);
+  position: relative;
+  display: flex;
+  background: linear-gradient(to bottom, #dce8e4 1px, transparent 1px) 0 0/100%
+    25%;
+  border-bottom: 1px solid #799e91;
+}
+.viz-plot {
+  padding-bottom: 110px;
+}
+.viz-band .viz-mark {
+  flex: 1;
+  position: relative;
+  height: 100%;
+  display: block;
+}
+.viz-band .viz-mark span {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  writing-mode: vertical-rl;
+  font: 11px monospace;
+  white-space: nowrap;
+}
+.viz-band i {
+  position: absolute;
+  left: 12%;
+  bottom: 0;
+  width: 76%;
+  height: max(1px, var(--amount));
+  background: var(--viz-ink, #15806a);
+}
+.viz[data-chart="histogram"] i {
+  left: 1px;
+  width: calc(100% - 2px);
+}
+.viz[data-chart="line"] .viz-band i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  left: 50%;
+  bottom: var(--amount);
+  transform: translate(-50%, 50%);
+}
+.viz-band svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  fill: none;
+  stroke: #15806a;
+  stroke-width: 2;
+}
+.viz .missing i {
+  display: none;
+}
+.viz .missing {
+  background: repeating-linear-gradient(
+    45deg,
+    #f5f5f5,
+    #f5f5f5 3px,
+    #ddd 3px,
+    #ddd 4px
+  ) !important;
+  color: #444 !important;
+}
+.viz-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: end;
+  margin: 10px 0;
+}
+.viz-controls label {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.viz-controls :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+.viz-controls [hidden],
+.viz-panel [hidden],
+.km-table [hidden] {
+  display: none !important;
+}
+@media (max-width: 550px) {
+  .viz-row .viz-mark {
+    grid-template-columns: 1fr auto;
+    gap: 5px;
+  }
+  .viz-track {
+    grid-area: 2/1/3/3;
+    height: 8px;
+  }
+  .viz-matrix .viz-mark {
+    height: 34px;
+  }
+}
+.viz-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.viz-caption button {
+  flex: none;
+  font-size: 12px;
+  padding: 6px 9px;
+}
+.viz-plot.fit {
+  min-width: 0 !important;
+}
+.viz-plot.fit .skip-tick span {
+  display: none;
+}
+.viz-plot.fit .viz-mark {
+  flex: 1 1 0;
+}
+.viz-plot.fit .viz-band i {
+  max-width: 100%;
+}
+.viz[data-chart="histogram"] .fit i {
+  left: 0;
+  width: 96%;
+}
+.viz[data-chart="line"] .fit i {
+  height: 5px;
+}
+.viz-band .viz-mark[data-value="0"] i {
+  background: #9daba9;
+}
+.viz:not([data-chart="line"]) .viz-band .viz-mark[data-value="0"] i {
+  height: 0;
+}
+.viz-matrix.fit {
+  grid-template-columns: 22px repeat(16, minmax(0, 1fr)) !important;
+  gap: 1px;
+}
+.viz-matrix.fit .viz-mark {
+  height: auto;
+  aspect-ratio: 1;
+  max-height: 40px;
+}
+.viz-matrix.fit span {
+  font-size: 10px;
+}
+.viz-prefix {
+  position: sticky;
+  left: 0;
+  background: #f1f7f5;
+  z-index: 1;
+  padding-block: 5px;
+}
+.viz-info:not(:empty) {
+  position: sticky;
+  top: 66px;
+  z-index: 3;
+}
