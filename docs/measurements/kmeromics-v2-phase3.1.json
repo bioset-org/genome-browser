@@ -1,0 +1,167 @@
+{
+  "assembly": "GCF_000001735.4_TAIR10.1",
+  "environment": "Headless Chromium, offline file URL, legacy IndexedDB library copy, one observation per call",
+  "calls": [
+    {
+      "kind": "transcripts",
+      "n": 60333,
+      "bp": 99873388,
+      "unknown": 3,
+      "derived": 0,
+      "metrics": {
+        "cached_shards": 0,
+        "cache_bytes_written": 26739251,
+        "lookup_ms": 51551.39999999851
+      },
+      "seconds": 52.13132858276367
+    },
+    {
+      "kind": "exons",
+      "n": 203349,
+      "bp": 75490024,
+      "unknown": 0,
+      "derived": 0,
+      "metrics": {
+        "cached_shards": 7,
+        "cache_bytes_written": 0,
+        "lookup_ms": 2262
+      },
+      "seconds": 4.101638078689575
+    },
+    {
+      "kind": "introns",
+      "n": 136346,
+      "bp": 24046141,
+      "unknown": 0,
+      "derived": 136346,
+      "metrics": {
+        "cached_shards": 7,
+        "cache_bytes_written": 0,
+        "lookup_ms": 893.1000000014901
+      },
+      "seconds": 1.8555028438568115
+    },
+    {
+      "kind": "cds",
+      "n": 48264,
+      "bp": 62667323,
+      "unknown": 3,
+      "derived": 0,
+      "metrics": {
+        "cached_shards": 7,
+        "cache_bytes_written": 0,
+        "lookup_ms": 274
+      },
+      "seconds": 0.5693166255950928
+    },
+    {
+      "kind": "utr5",
+      "n": 40424,
+      "bp": 9872732,
+      "unknown": 0,
+      "derived": 40399,
+      "metrics": {
+        "cached_shards": 7,
+        "cache_bytes_written": 0,
+        "lookup_ms": 159.79999999701977
+      },
+      "seconds": 0.29912400245666504
+    },
+    {
+      "kind": "utr3",
+      "n": 40422,
+      "bp": 12877011,
+      "unknown": 0,
+      "derived": 40399,
+      "metrics": {
+        "cached_shards": 7,
+        "cache_bytes_written": 0,
+        "lookup_ms": 155.89999999850988
+      },
+      "seconds": 0.2981295585632324
+    },
+    {
+      "kind": "transcripts",
+      "n": 60333,
+      "bp": 99873388,
+      "unknown": 3,
+      "derived": 0,
+      "metrics": {
+        "cached_shards": 7,
+        "cache_bytes_written": 0,
+        "lookup_ms": 296.19999999552965
+      },
+      "seconds": 0.5887444019317627
+    }
+  ],
+  "issues": {
+    "NC_003070.9": {
+      "Unresolved utr5": 2005,
+      "Unresolved utr3": 2005
+    },
+    "NC_003071.7": {
+      "Unresolved utr5": 1218,
+      "Unresolved utr3": 1218
+    },
+    "NC_003074.8": {
+      "Unresolved utr5": 1555,
+      "Unresolved utr3": 1555
+    },
+    "NC_003075.7": {
+      "Unresolved utr5": 1239,
+      "Unresolved utr3": 1239
+    },
+    "NC_003076.8": {
+      "Unresolved utr5": 1731,
+      "Unresolved utr3": 1731
+    },
+    "NC_037304.1": {
+      "exon without resolved transcript": 9,
+      "five_prime_utr without resolved transcript": 25,
+      "three_prime_utr without resolved transcript": 23,
+      "Unresolved utr5": 30,
+      "Unresolved utr3": 30,
+      "Transcript without unambiguous exon chain": 1,
+      "Trans-splicing \u00b7 order unresolved": 1
+    },
+    "NC_000932.1": {
+      "Unresolved utr5": 3,
+      "Unresolved utr3": 3,
+      "Transcript without unambiguous exon chain": 2,
+      "Trans-splicing \u00b7 order unresolved": 2
+    }
+  },
+  "cds_spliced_k2_feature_strand": {
+    "eligible_starts": 62619040,
+    "worker_seconds": 7.89,
+    "counts": {
+      "AA": 5673032,
+      "AC": 3184973,
+      "AG": 4720045,
+      "AT": 4509738,
+      "CA": 4124820,
+      "CC": 2407413,
+      "CG": 2006610,
+      "CT": 4059949,
+      "GA": 5288056,
+      "GC": 2789247,
+      "GG": 3410154,
+      "GT": 3406606,
+      "TA": 2992010,
+      "TC": 4217150,
+      "TG": 4767141,
+      "TT": 5062096
+    }
+  },
+  "independent_check": [
+    "Input 60333 48268 48",
+    "transcripts 60333 60333 missing 0 extra 0 k2 Counter({'+': 100, '-': 100}) 353839",
+    "exons 203354 203349 missing 5 extra 0 k2 Counter({'+': 100, '-': 100}) 78247",
+    "example ('NC_037304.1', '', '+', ((59289, 59481),))",
+    "introns 136346 136346 missing 0 extra 0 k2 Counter({'+': 100, '-': 100}) 34647",
+    "cds 48264 48264 missing 0 extra 0 k2 Counter({'+': 100, '-': 100}) 254404",
+    "Whole CDS feature-strand k2 matched all 16 counts",
+    "utr5 40424 40424 missing 0 extra 0 k2 Counter({'+': 100, '-': 100}) 55751",
+    "utr3 40422 40422 missing 0 extra 0 k2 Counter({'+': 100, '-': 100}) 56123"
+  ]
+}

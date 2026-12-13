@@ -127,6 +127,7 @@
     for (const [label, value] of Object.entries({
       ...(available !== undefined ? { Available: available } : {}),
       [available === undefined ? "Elements" : "Selected"]: stats.n,
+      ...(stats.missing ? { "Unknown lengths": stats.missing } : {}),
       "Total bp": stats.total,
       "Mean bp": stats.mean,
       "Median bp": stats.median,
@@ -173,15 +174,30 @@
       wrap = node("div", null, "km-scroll"),
       t = node("table");
     const columns =
-      kind === "genes"
+      kind !== "sequences"
         ? [
-            ["id", "Gene ID"],
+            ["id", kind === "genes" ? "Gene ID" : "Element ID"],
             ["name", "Name"],
             ["length", "Length (bp)"],
             ["strand", "Strand"],
             ["biotype", "Biotype"],
             ["evidence", "Evidence"],
             ["reference", "Reference"],
+            ...(M.types[kind].compound ? [["span", "Genomic span (bp)"]] : []),
+            ...(kind !== "genes" ? [["parentGene", "Parent gene"]] : []),
+            ...(M.types[kind].parent === "transcripts"
+              ? [["parentTranscript", "Parent transcript"]]
+              : []),
+            ...(kind === "transcripts"
+              ? [
+                  ["exonCount", "Exons"],
+                  ["intronCount", "Introns"],
+                ]
+              : []),
+            ...(["exons", "introns"].includes(kind)
+              ? [["ordinals", "Transcript · rank"]]
+              : []),
+            ...(kind === "cds" ? [["phases", "Phase"]] : []),
             ["start", "Start"],
             ["end", "End"],
           ]
@@ -263,7 +279,14 @@
         }
         for (const [key] of columns) {
           const cell = tr.insertCell();
-          cell.textContent = typeof o[key] === "number" ? fmt(o[key]) : o[key];
+          cell.textContent =
+            key === "ordinals"
+              ? o.ordinals
+                  .map(([id, n]) => id.slice(id.indexOf(":") + 1) + " · " + n)
+                  .join(", ")
+              : typeof o[key] === "number"
+                ? fmt(o[key])
+                : o[key];
           if (typeof o[key] === "number") cell.className = "km-number";
         }
       }
@@ -273,6 +296,10 @@
     return box;
   }
   const modules = {
+    span: { label: "Genomic span", keys: ["spanMin", "spanMax"] },
+    ordinal: { label: "Ordinal (5′→3′)", category: "ordinal" },
+    exonCount: { label: "Exon count", category: "exonCount" },
+    intronCount: { label: "Intron count", category: "intronCount" },
     length: { label: "Length", keys: ["min", "max"] },
     strand: { label: "Strand", category: "strand" },
     name: { label: "Name and identifier", keys: ["query"] },
@@ -294,6 +321,20 @@
       "kmers",
     ],
   };
+  for (const [kind, type] of Object.entries(M.types)) {
+    if (!["genes", "transcripts"].includes(type.parent)) continue;
+    byType[kind] = [...byType.genes];
+    byType[kind].splice(
+      1,
+      0,
+      ...(type.compound ? ["span"] : []),
+      ...(kind === "transcripts"
+        ? ["exonCount", "intronCount"]
+        : type.compound
+          ? []
+          : ["ordinal"]),
+    );
+  }
   const pathFor = (kind, mod = "") => genomePath(kind) + (mod ? "/" + mod : "");
   const describeValue = (v) =>
     v === "+" ? "+ Forward" : v === "-" ? "− Reverse" : v;
@@ -307,7 +348,7 @@
   }
   function filterLinks(kind, all) {
     const box = node("div", null, "km-active");
-    for (const owner of [M.types[kind].parent, kind].filter(Boolean)) {
+    for (const owner of M.ancestors(kind)) {
       const f = all[owner];
       for (const mod of byType[owner]) {
         const { category, label } = modules[mod];
@@ -318,7 +359,9 @@
             value = choices.length
               ? choices.map(describeValue).join(", ")
               : "None";
-        } else if (mod === "name") value = f.query;
+        } else if (mod === "span" && (f.spanMin || f.spanMax))
+          value = (f.spanMin || "0") + "–" + (f.spanMax || "∞") + " bp";
+        else if (mod === "name") value = f.query;
         else if (mod === "individual" && f.ids !== null)
           value = fmt(f.ids.length) + " IDs";
         else if (mod === "length" && (f.min !== "" || f.max !== ""))
@@ -347,12 +390,12 @@
   function categoryPicker(key, rows, before, f, form) {
     const counts = new Map();
     for (const row of before) {
-      const v = M.category(row, key);
-      counts.set(v, (counts.get(v) || 0) + 1);
+      for (const v of M.values(row, key))
+        counts.set(v, (counts.get(v) || 0) + 1);
     }
     const prior = M.choices(f, key);
     const values = [
-      ...new Set([...rows.map((o) => M.category(o, key)), ...(prior || [])]),
+      ...new Set([...rows.flatMap((o) => M.values(o, key)), ...(prior || [])]),
     ].sort(
       (a, b) =>
         (counts.get(b) || 0) - (counts.get(a) || 0) || a.localeCompare(b),
@@ -481,10 +524,23 @@
         ? "Chromosome " + match[1]
         : o.id;
   }
-  function lengthViews(kind, rows, before, f) {
+  function lengthViews(kind, rows, before, f, span = false) {
+    if (span) {
+      const owner = f;
+      f = {
+        min: f.spanMin,
+        max: f.spanMax,
+        set spanMin(v) {
+          owner.spanMin = v;
+        },
+        set spanMax(v) {
+          owner.spanMax = v;
+        },
+      };
+    }
     const box = node("section", null, "viz-panel");
     const preferences = chartSettings.get(f) || {
-      scale: kind === "genes" ? "log" : "linear",
+      scale: kind !== "sequences" ? "log" : "linear",
       mode: "auto",
       unit: "count",
       bins: "",
@@ -568,7 +624,7 @@
             bins.value = lo.value = hi.value = "";
             mode.value = "auto";
             unit.value = "count";
-            scale.value = kind === "genes" ? "log" : "linear";
+            scale.value = kind !== "sequences" ? "log" : "linear";
             refresh();
           }),
         ),
@@ -577,6 +633,12 @@
     );
     const ids = f.ids === null ? null : new Set(f.ids);
     function range(a, b) {
+      if (span) {
+        f.spanMin = String(a);
+        f.spanMax = String(b);
+        route();
+        return;
+      }
       f.min = String(a);
       f.max = String(b);
       route();
@@ -749,8 +811,11 @@
     }
     function draw() {
       body.replaceChildren();
-      if (kind === "genes") {
-        histogram("Genes", before);
+      if (kind !== "sequences") {
+        histogram(
+          M.types[kind].label + (span ? " · genomic span" : ""),
+          before.filter((o) => o.length != null),
+        );
         return;
       }
       const available = M.select(rows, { ...f, ids: null }).members;
@@ -797,26 +862,30 @@
       if (category === "evidence")
         form.append(
           note(
-            "Annotated uses explicit records. Inferred spans come from related transcripts.",
+            "Annotated uses source records. Reconstructed intervals follow transcript structure. Inferred spans use linked annotation.",
           ),
         );
       read = categoryPicker(category, rows, before, f, form);
-    } else if (mod === "length") {
+    } else if (mod === "length" || mod === "span") {
+      const span = mod === "span";
+      if (span) before = before.map((o) => ({ length: o.span }));
       const stats = M.stats(before);
-      const min = input("Min bp", f.min, "number"),
-        max = input("Max bp", f.max, "number");
+      const min = input("Min bp", span ? f.spanMin : f.min, "number"),
+        max = input("Max bp", span ? f.spanMax : f.max, "number");
       min.min = max.min = 0;
       form.append(div(field("Min bp", min), field("Max bp", max)));
       distribution = node("section");
       distribution.append(
-        node("h2", "Length before this filter · bp"),
+        node("h2", modules[mod].label + " before this filter · bp"),
         report(stats),
-        lengthViews(kind, rows, before, f),
+        lengthViews(kind, rows, before, f, span),
       );
       read = () => {
         if (max.value !== "" && +min.value > +max.value)
           throw Error("Minimum length exceeds maximum.");
-        return { min: min.value, max: max.value };
+        return span
+          ? { spanMin: min.value, spanMax: max.value }
+          : { min: min.value, max: max.value };
       };
     } else {
       const q = input("Name or ID", f.query);
@@ -859,11 +928,9 @@
     const all = scopes(d),
       f = all[kind],
       type = M.types[kind];
-    const parent = type.parent
-      ? M.select(M.sequences(d), all[type.parent])
-      : null;
+    const parent = type.parent ? M.select(M.sequences(d), all.sequences) : null;
     const pick = (filter) =>
-      M.select(rows, filter, parent?.members ?? null, type.parentKey);
+      M.select(rows, filter, parent?.members ?? null, M.types.genes.parentKey);
     const view = pick(f);
     const active = filterLinks(kind, all);
     content.append(
@@ -874,7 +941,7 @@
       content.append(
         link(
           "Sequences · " + fmt(parent.members.length) + " selected",
-          pathFor(type.parent),
+          pathFor("sequences"),
         ),
       );
     if (
@@ -896,6 +963,33 @@
         ),
       );
     }
+    if (quality?.issues && !quality.rows.length)
+      content.append(
+        note(
+          "No supported annotation for this category. Biological absence cannot be inferred.",
+        ),
+      );
+    if (type.compound)
+      content.append(
+        note(
+          "Length sums annotated segments. Genomic span includes intervening bases. Missing spliced lengths are excluded from length statistics.",
+        ),
+      );
+    if (quality?.issues && Object.keys(quality.issues).length)
+      content.append(
+        details(
+          "Annotation diagnostics · related categories",
+          ...Object.entries(quality.issues).map(([ref, items]) =>
+            note(
+              ref +
+                " · " +
+                Object.entries(items)
+                  .map(([name, n]) => name + ": " + n)
+                  .join(" · "),
+            ),
+          ),
+        ),
+      );
     if (mod === "kmers") {
       return kmerPage(null, null, epoch, {
         ...selectionData(d, kind, view.members, all),
@@ -977,7 +1071,7 @@
         results.append(
           lengthViews(kind, rows, pick(without(f, "length")).members, f),
         );
-        if (kind === "genes") {
+        if (kind !== "sequences") {
           const refs = new Map();
           for (const o of current)
             refs.set(o.record, (refs.get(o.record) || 0) + 1);
@@ -1056,7 +1150,7 @@
             .map(([k, n]) => [k.replace(/^user\|/, ""), n]),
           pairs[0]?.[1],
           pairs.reduce((sum, [, n]) => sum + n, 0),
-          "Genes per reference",
+          "Elements per reference",
         ),
       );
       if (pairs.length > 25) root.append(div(prev, next));
@@ -1104,7 +1198,7 @@
   }
   function selectionData(d, kind, members, all) {
     const criteria = structuredClone(
-      kind === "genes" ? all : { sequences: all.sequences },
+      Object.fromEntries(M.ancestors(kind).map((k) => [k, all[k]])),
     );
     const data = {
       kind,
@@ -1151,6 +1245,18 @@
       "biotype",
       "evidence",
       "segments",
+      "spanSegments",
+      "unresolved",
+      "span",
+      "aliases",
+      "phases",
+      "parentGene",
+      "parentTranscript",
+      "geneKeys",
+      "txKeys",
+      "exonCount",
+      "intronCount",
+      "ordinals",
     ];
     const { members, ...meta } = s;
     const clean = (value) =>
@@ -1247,7 +1353,7 @@
             const available =
               s.kind === "sequences"
                 ? M.sequences(d)
-                : catalog?.key === s.fingerprint
+                : catalog?.kind === s.kind && catalog?.key === s.fingerprint
                   ? catalog.data.rows
                   : [];
             candidates = [
@@ -1393,9 +1499,7 @@
     content.append(title(routes[page]));
     if (!heads.length) {
       content.append(
-        note(
-          "Create a selection in Sequences or Genes, then save it as a sample.",
-        ),
+        note("Select elements on a category page, then save a sample."),
         link("Open genomes", "genomes"),
       );
       return;
@@ -1489,13 +1593,13 @@
         ? []
         : [title("Sample · K-mers"), link("My samples", "samples")]),
       note(
-        "Overlaps count independently. Ambiguities and segment boundaries interrupt a word.",
+        "Independent elements and ambiguous bases interrupt a word. Spliced mode joins segments within one element.",
       ),
     );
     if (!list.length) {
       content.append(
         note(
-          "Open Sequences or Genes to calculate a spectrum directly or save a sample.",
+          "Open an element category to calculate a spectrum directly or save a sample.",
         ),
         link("Genomes", "genomes"),
       );
@@ -1525,6 +1629,19 @@
       ],
       "reference",
     );
+    const representation = select(
+      "Representation",
+      [
+        ["spliced", "Spliced"],
+        ["genomic", "Genomic span"],
+      ],
+      settings.representation || "spliced",
+    );
+    const modeField = field("Representation", representation);
+    representation.onchange = () => {
+      settings.representation = representation.value;
+      reset();
+    };
     const summary = note(""),
       output = node("section");
     const chosen = () => selection ?? list.find((h) => key(h) === sample.value);
@@ -1532,9 +1649,10 @@
       closeLive();
       output.replaceChildren();
       const s = chosen();
-      strand.options[1].disabled = s.kind !== "genes";
+      modeField.hidden = !M.types[s.kind].compound;
+      strand.options[1].disabled = s.kind === "sequences";
       strand.value =
-        s.kind === "genes" && settings.feature ? "feature" : "reference";
+        s.kind !== "sequences" && settings.feature ? "feature" : "reference";
       summary.textContent = [
         s.genome,
         M.types[s.kind].label,
@@ -1557,7 +1675,9 @@
         reset();
         const s = chosen(),
           job = (liveToken = crypto.randomUUID());
-        for (const control of [sample, k, strand, run].filter(Boolean))
+        for (const control of [sample, k, strand, representation, run].filter(
+          Boolean,
+        ))
           control.disabled = true;
         try {
           const result = await M.modules.get("sampleSpectrum").compute({
@@ -1571,18 +1691,30 @@
               reference: s.reference,
               fingerprint: s.fingerprint,
               members: s.members.map(
-                ({ key, record, start, end, strand, segments }) => ({
+                ({
                   key,
                   record,
                   start,
                   end,
                   strand,
                   segments,
+                  spanSegments,
+                  unresolved,
+                }) => ({
+                  key,
+                  record,
+                  start,
+                  end,
+                  strand,
+                  segments,
+                  spanSegments,
+                  unresolved,
                 }),
               ),
             },
             k: +k.value,
             orientation: strand.value,
+            representation: representation.value,
             token: job,
           });
           if (liveToken !== job) return;
@@ -1592,7 +1724,9 @@
             fmt(result.metadata.starts) +
             " eligible starts";
         } finally {
-          for (const control of [sample, k, strand, run].filter(Boolean))
+          for (const control of [sample, k, strand, representation, run].filter(
+            Boolean,
+          ))
             control.disabled = false;
         }
       },
@@ -1612,6 +1746,7 @@
         ...(selection ? [] : [field("Sample", sample)]),
         field("k", k),
         field("Orientation", strand),
+        modeField,
         run,
       ),
       summary,
@@ -1642,10 +1777,26 @@
       );
       grid.append(cell);
     }
-    output.append(grid);
+    output.append(
+      grid,
+      note(
+        "Representation · " +
+          m.representation +
+          " · " +
+          m.orientation +
+          " strand",
+      ),
+    );
+    if (m.missing)
+      output.append(
+        note(
+          fmt(m.missing) +
+            " excluded without a resolved segment chain.",
+        ),
+      );
     if (m.skipped)
       output.append(
-        note(fmt(m.skipped) + " elements excluded for unknown strand."),
+        note(fmt(m.skipped) + " excluded for unknown strand."),
       );
     output.append(
       note(
@@ -2143,8 +2294,9 @@
       if (kind === "annotations") return annotations(d);
       if (kind === "sequences")
         return await elements(d, kind, M.sequences(d), null, mod);
-      if (kind === "genes") {
+      if (Object.hasOwn(M.types, kind)) {
         if (
+          kind === "genes" &&
           !d.categories.some(
             (c) => c.id === "gene" || c.label.toLowerCase() === "gene",
           )
@@ -2156,31 +2308,72 @@
           );
           return;
         }
-        if (catalog?.key !== d.fingerprint) {
-          content.append(note("Opening saved gene properties…"));
-          if (pendingCatalog?.key !== d.fingerprint) {
-            const pending = { key: d.fingerprint };
+        const all = scopes(d);
+        const load = async (k) => {
+          if (catalog?.key === d.fingerprint && catalog.kind === k)
+            return catalog.data;
+          const key = d.fingerprint + "/" + k;
+          if (pendingCatalog?.key !== key) {
+            if (k === kind) catalog = null;
+            const pending = { key };
             pending.promise = app
-              .request("geneCatalog", { id: d.id })
-              .then((data) => {
-                catalog = { key: d.fingerprint, data };
-                const metrics = data.metrics;
-                $("status").textContent = metrics.cache_write_failures
-                  ? "Gene list ready. Local caching failed. Check browser storage."
-                  : "Gene list ready · " +
-                    (metrics.lookup_ms / 1000).toFixed(2) +
-                    " s";
-              })
+              .request("geneCatalog", { id: d.id, kind: k })
               .finally(() => {
                 if (pendingCatalog === pending) pendingCatalog = null;
               });
             pendingCatalog = pending;
           }
-          await pendingCatalog.promise;
+          const data = await pendingCatalog.promise;
+          if (token === epoch && k === kind)
+            catalog = { key: d.fingerprint, kind: k, data };
+          return data;
+        };
+        content.append(note("Opening " + M.types[kind].label + " properties…"));
+        let allowed = null,
+          geneSelection = null;
+        for (const k of M.ancestors(kind).slice(1, -1)) {
+          if (!allowed && !M.restricted(all[k])) continue;
+          const upstream = (await load(k)).rows;
+          if (token !== epoch) return;
+          const eligible = allowed
+            ? M.descendants(upstream, allowed, "geneKeys")
+            : upstream;
+          allowed = new Set(
+            M.select(eligible, all[k]).members.map((o) => o.key),
+          );
+          if (k === "genes") geneSelection = allowed;
         }
+        const data = await load(kind);
         if (token !== epoch) return;
+        let rows = data.rows;
+        if (allowed) {
+          const tx = kind !== "transcripts";
+          if (tx && geneSelection && !M.restricted(all.transcripts)) {
+            rows = M.descendants(rows, geneSelection, "geneKeys");
+          } else
+            rows = M.descendants(rows, allowed, tx ? "txKeys" : "geneKeys");
+          if (tx && ["exons", "introns"].includes(kind))
+            rows = rows.map((o) => ({
+              ...o,
+              ordinal: [
+                ...new Set(
+                  o.ordinals
+                    .filter(([id]) =>
+                      allowed.has(JSON.stringify([o.record, id, o.strand])),
+                    )
+                    .map(([, n]) => String(n)),
+                ),
+              ],
+            }));
+        }
         content.replaceChildren();
-        return await elements(d, kind, catalog.data.rows, catalog.data, mod);
+        $("status").textContent = data.metrics.cache_write_failures
+          ? "Local caching failed. Check browser storage."
+          : M.types[kind].label +
+            " ready · " +
+            (data.metrics.lookup_ms / 1000).toFixed(2) +
+            " s";
+        return await elements(d, kind, rows, data, mod);
       }
       throw Error("Unknown page");
     } catch (e) {
@@ -2214,7 +2407,7 @@
     },
   });
   document.querySelector("footer").textContent =
-    "KMeromics v2 · Phase 2.3 preview · Explorer 0.3.3 · Zero-based, half-open coordinates";
+    "KMeromics v2 · Phase 3.1 preview · Explorer 0.3.3 · Zero-based, half-open coordinates";
   $("dataset-select").addEventListener("change", () => {
     area.replaceChildren();
     genomeMenu(source(), "overview");

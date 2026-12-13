@@ -1,6 +1,9 @@
 /* User annotations: explicit format semantics, shared identity and genomic segments. */
 "use strict";
 ((E) => {
+  // Temporary annotations have no stored source pages. Retain per-part phase
+  // inside the Worker without changing the public annotation object.
+  E.codingParts = new WeakMap();
   const canonical = (type) =>
     ({
       gene: "gene",
@@ -177,7 +180,11 @@
       );
       let ordinal = 0,
         embedded = false;
-      for await (const line of E.lines(file, signal, file.sourceSha ? null : hash)) {
+      for await (const line of E.lines(
+        file,
+        signal,
+        file.sourceSha ? null : hash,
+      )) {
         ordinal++;
         if (file.sourceSha && line.startsWith("#@original-line=")) {
           ordinal = Number(line.slice(16)) - 1;
@@ -588,6 +595,10 @@
         object.start = Math.min(object.start, e.start);
         object.end = Math.max(object.end, e.end);
         object.segments.push(...e.segments);
+        if (e.category === "cds" && !options.attributeStore) {
+          if (!E.codingParts.has(object)) E.codingParts.set(object, []);
+          E.codingParts.get(object).push([e.start, e.end, e.phase]);
+        }
         object.parents = [
           ...new Set([...(object.parents || []), ...(e.parents || [])]),
         ];

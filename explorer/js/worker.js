@@ -143,6 +143,12 @@ async function handle(method, args, task) {
     case "map":
       return service.map(args, task);
     case "geneCatalog":
+      if (args.kind && args.kind !== "genes")
+        return Explorer.associatedCatalog(
+          service.source(args.id),
+          args.kind,
+          task,
+        );
       return Explorer.geneCatalog(service.source(args.id), task);
     case "elements":
       return service.elementStats(args.context, task);

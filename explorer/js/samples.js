@@ -2,10 +2,11 @@
 "use strict";
 globalThis.KM = (() => {
   const properties = {
+    span: { unit: "bp", origin: "reference", value: (o) => o.span },
     length: {
       unit: "bp",
-      origin: "reference span",
-      value: (o) => o.end - o.start,
+      origin: "element segments",
+      value: (o) => o.length,
     },
     strand: { origin: "annotation" },
     biotype: { origin: "annotation" },
@@ -18,6 +19,36 @@ globalThis.KM = (() => {
     sequences: { label: "Sequences", parent: null },
     genes: { label: "Genes", ...relations.onReference },
   };
+  types.transcripts = { label: "Transcripts", parent: "genes", compound: true };
+  for (const [kind, label] of Object.entries({
+    exons: "Exons",
+    introns: "Introns",
+    cds: "CDS",
+    utr5: "5′ UTR",
+    utr3: "3′ UTR",
+  }))
+    types[kind] = {
+      label,
+      parent: "transcripts",
+      compound: !["exons", "introns"].includes(kind),
+    };
+  function ancestors(kind) {
+    const result = [];
+    for (let k = kind; k; k = types[k].parent) result.unshift(k);
+    return result;
+  }
+  function restricted(f) {
+    return Object.entries(f).some(
+      ([key, v]) => !["sort", "desc"].includes(key) && v != null && v !== "",
+    );
+  }
+  function descendants(rows, allowed, property) {
+    return rows.filter((o) =>
+      o[property].some((id) =>
+        allowed.has(JSON.stringify([o.record, id, o.strand])),
+      ),
+    );
+  }
   const groups = [
     "Nuclear chromosomes",
     "Scaffolds",
@@ -60,6 +91,8 @@ globalThis.KM = (() => {
   }
   const blank = () => ({
     query: "",
+    spanMin: "",
+    spanMax: "",
     min: "",
     max: "",
     strand: null,
@@ -95,7 +128,11 @@ globalThis.KM = (() => {
   }
   function category(row, key) {
     if (key === "strand" && !["+", "-"].includes(row.strand)) return "Unknown";
-    return row[key] || "Unknown";
+    return row[key] === "" ? "Unknown" : (row[key] ?? "Unknown");
+  }
+  function values(o, k) {
+    const v = category(o, k);
+    return Array.isArray(v) ? (v.length ? v : ["Unknown"]) : [String(v)];
   }
   function choices(f, key) {
     const value = f[key];
@@ -117,27 +154,46 @@ globalThis.KM = (() => {
         ? rows
         : rows.filter((o) => permitted.has(relation(o)));
     const restrictions = [];
-    for (const key of ["strand", "biotype", "evidence", "group"]) {
+    for (const key of [
+      "strand",
+      "biotype",
+      "evidence",
+      "group",
+      "ordinal",
+      "exonCount",
+      "intronCount",
+    ]) {
       const values = choices(f, key);
       if (values !== null) restrictions.push([key, new Set(values)]);
     }
     const visible = available.filter(
       (o) =>
-        (!q || [o.id, o.name].some((v) => matches(v.toLowerCase(), q))) &&
-        (f.min === "" || o.length >= Number(f.min)) &&
-        (f.max === "" || o.length <= Number(f.max)) &&
-        restrictions.every(([key, values]) => values.has(category(o, key))),
+        (!q ||
+          [o.id, o.name, ...(o.aliases || [])].some((v) =>
+            matches(v.toLowerCase(), q),
+          )) &&
+        (!f.spanMin || (o.span != null && o.span >= +f.spanMin)) &&
+        (!f.spanMax || (o.span != null && o.span <= +f.spanMax)) &&
+        (f.min === "" || (o.length != null && o.length >= Number(f.min))) &&
+        (f.max === "" || (o.length != null && o.length <= Number(f.max))) &&
+        restrictions.every(([key, allowed]) =>
+          values(o, key).some((v) => allowed.has(v)),
+        ),
     );
     const members =
       selected === null ? visible : visible.filter((o) => selected.has(o.key));
     return { available, visible, members };
   }
   function stats(rows) {
-    const sorted = rows.map((o) => o.length).sort((a, b) => a - b),
+    const sorted = rows
+        .map((o) => o.length)
+        .filter(Number.isFinite)
+        .sort((a, b) => a - b),
       n = sorted.length,
       total = sorted.reduce((a, b) => a + b, 0);
     return {
-      n,
+      n: rows.length,
+      missing: rows.length - n,
       total,
       mean: n ? total / n : null,
       median: n ? (sorted[(n - 1) >> 1] + sorted[n >> 1]) / 2 : null,
@@ -148,7 +204,8 @@ globalThis.KM = (() => {
   function histogram(rows, max) {
     const width = Math.max(1, Math.ceil((max + 1) / 10)),
       bins = Array(Math.floor(max / width) + 1).fill(0);
-    for (const row of rows) bins[Math.floor(row.length / width)]++;
+    for (const row of rows)
+      if (row.length != null) bins[Math.floor(row.length / width)]++;
     return bins.map((count, i) => [
       i * width,
       Math.min(max, (i + 1) * width - 1),
@@ -266,6 +323,10 @@ globalThis.KM = (() => {
     modules,
     register,
     properties,
+    ancestors,
+    restricted,
+    descendants,
+    values,
     relations,
     types,
     groups,

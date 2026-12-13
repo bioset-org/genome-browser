@@ -546,3 +546,27 @@
     justify-content: start;
   }
 }
+
+/* A compound element adds a representation selector to the same controls. */
+.v2[data-module="kmers"] #workspace > .km-row:has([aria-label="Representation"]) {
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+}
+.v2[data-module="kmers"] #workspace > .km-row > label[hidden] {
+  display: none;
+}
+.v2[data-module="kmers"] #workspace > .km-row > label:has([aria-label="Representation"]) {
+  grid-column: 1/-1;
+}
+@media (min-width: 761px) {
+  .v2[data-module="kmers"] #workspace > .km-row:has([aria-label="Representation"]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+  }
+  .v2[data-module="kmers"] #workspace > .km-row > label:has([aria-label="k"]) {
+    flex: 0 0 5rem;
+  }
+  .v2[data-module="kmers"] #workspace > .km-row > button {
+    flex: 0 0 auto;
+  }
+}

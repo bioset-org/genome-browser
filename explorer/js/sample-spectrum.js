@@ -55,7 +55,7 @@
 
   E.sampleSpectrum = async (
     engine,
-    { id, version, k, orientation, token, selection },
+    { id, version, k, orientation, token, selection, representation },
     task,
   ) => {
     E.closeSpectrum();
@@ -83,13 +83,20 @@
     }
     E.assert(s?.members?.length, "Select a non-empty saved sample");
     E.assert(
-      orientation === "reference" || s.kind === "genes",
+      orientation === "reference" || s.kind !== "sequences",
       "Sequences have no annotated strand",
     );
     const source = selection
       ? engine.source(selection.sourceId)
       : await reference(engine, s);
     const lengths = new Map(source.records.map((r) => [r.key, r.length]));
+    const compound = KM.types[s.kind]?.compound;
+    representation = compound ? (representation ?? "spliced") : "genomic";
+    E.assert(
+      ["spliced", "genomic"].includes(representation),
+      "Invalid representation",
+    );
+    let missing = 0;
     const pieces = [];
     let skipped = 0,
       bases = 0;
@@ -100,7 +107,21 @@
         skipped++;
         continue;
       }
-      const segments = o.segments ?? [[o.start, o.end]];
+      if (o.unresolved) {
+        missing++;
+        continue;
+      }
+      let segments =
+        compound && representation === "genomic"
+          ? (o.spanSegments ?? [[o.start, o.end]])
+          : (o.segments ?? [[o.start, o.end]]);
+      if (!segments.length && compound) {
+        missing++;
+        continue;
+      }
+      if (strand === "-" && (compound || o.spanSegments))
+        segments = segments.slice().reverse();
+      let first = true;
       E.assert(segments.length, "Missing sample segments");
       for (const [a, b] of segments) {
         E.assert(
@@ -111,7 +132,14 @@
             b <= lengths.get(o.record),
           "Sample coordinates do not match the reference",
         );
-        pieces.push({ record: o.record, a, b, strand });
+        pieces.push({
+          record: o.record,
+          a,
+          b,
+          strand,
+          boundary: first || (!compound && !o.spanSegments),
+        });
+        first = false;
         bases += b - a;
       }
     }
@@ -137,9 +165,9 @@
         });
         t.init_ms = performance.now() - init;
         let last = 0;
-        for (const { record, a, b, strand } of pieces) {
+        for (const { record, a, b, strand, boundary } of pieces) {
           task.signal.throwIfAborted();
-          job.m._kcw_break(job.ptr);
+          if (boundary) job.m._kcw_break(job.ptr);
           for await (const block of engine.featureBlocks(
             source,
             record,
@@ -205,11 +233,13 @@
         possible,
         detected,
         absent: possible - detected,
-        elements: s.members.length - skipped,
+        elements: s.members.length - skipped - missing,
+        representation,
+        missing,
         skipped,
         bases,
         starts,
-        frequency: "count / eligible starts across independent segments",
+        frequency: "count / eligible starts across independent elements",
         timings: t,
         core_bytes: job?.memory || 0,
         wasm_heap_bytes: job?.m.HEAPU8.byteLength || 0,
