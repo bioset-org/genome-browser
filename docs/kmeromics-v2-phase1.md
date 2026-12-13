@@ -8,6 +8,8 @@ genome files are distributed in this build.
 
 ## Use
 
+For pooled spectra, see [K-mers on saved samples](kmeromics-v2-sample-kmers.md).
+
 Extract the complete ZIP and open explorer/v2.html directly. For a source
 checkout, first run `python3 explorer/tools/build.py` from the repository root.
 This generates the Worker bundle, v2 entry and offline asset manifest. There is
@@ -184,7 +186,7 @@ for name in foundation engine advanced views worker source_feedback local_codec 
 do
   node "explorer/tests/test_${name}.cjs" || exit 1
 done
-python3 explorer/tools/package.py --output /tmp/kmeromics-v2-phase1-annotations.zip
+python3 explorer/tools/package.py --output /tmp/kmeromics-v2-sample-kmers.zip
 ```
 
 ## Owner-run Apache staging and rollback
@@ -198,15 +200,15 @@ activation. Staging leaves the current release active.
 ```sh
 set -eu
 cd /root/projects/kmeromics-map-releases/explorer-application
-archive=kmeromics-v2-phase1-annotations.zip
+archive=kmeromics-v2-sample-kmers.zip
 sha256sum -c "$archive.sha256"
 helper=/root/projects/genome-browser/explorer/deploy/release.py
 root=/srv/kmeromics-explorer
 sudo python3 "$helper" --root "$root" status
 sudo python3 "$helper" --root "$root" stage --archive "$PWD/$archive" \
-  --sha256 "$(sha256sum "$archive" | cut -d' ' -f1)" --version kmeromics-v2-phase1-annotations
-test -f "$root/releases/kmeromics-v2-phase1-annotations/explorer/v2.html"
-cat "$root/releases/kmeromics-v2-phase1-annotations/VERSION.json"
+  --sha256 "$(sha256sum "$archive" | cut -d' ' -f1)" --version kmeromics-v2-sample-kmers
+test -f "$root/releases/kmeromics-v2-sample-kmers/explorer/v2.html"
+cat "$root/releases/kmeromics-v2-sample-kmers/VERSION.json"
 ```
 
 Only after approval, in the same shell, switch the Explorer application alias.
@@ -214,7 +216,7 @@ This switches all assets under that alias. The Genome Browser document root
 and research package paths are separate. No Apache reconfiguration is required.
 
 ```sh
-sudo python3 "$helper" --root "$root" activate kmeromics-v2-phase1-annotations
+sudo python3 "$helper" --root "$root" activate kmeromics-v2-sample-kmers
 curl -fsS https://gmap.bioset.org/explorer/explorer/v2.html | grep 'KMeromics v2'
 curl -fsS https://gmap.bioset.org/explorer/explorer/index.html -o /dev/null
 ```

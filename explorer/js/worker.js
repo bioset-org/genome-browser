@@ -16,7 +16,14 @@ function taskFor(id) {
 }
 async function handle(method, args, task) {
   switch (method) {
+    case "sampleSpectrum":
+      return Explorer.sampleSpectrum(service, args, task);
+    case "samplePage":
+      return Explorer.samplePage(args);
+    case "closeSpectrum":
+      return Explorer.closeSpectrum(args.token);
     case "releaseCore":
+      Explorer.closeSpectrum?.();
       return service.releaseCore();
     case "libraryList": {
       const lib = await Explorer.Library.open(args);

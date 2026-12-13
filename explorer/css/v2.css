@@ -395,3 +395,23 @@
   height: 18px;
   flex-shrink: 0;
 }
+
+/* Keep the active sample and strand readable on narrow screens. */
+.v2[data-section="kmers"] #workspace > .km-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem minmax(13rem, 0.5fr) auto;
+}
+.v2[data-section="kmers"] .km-table th:not(:first-child) {
+  text-align: right;
+}
+.v2[data-section="kmers"] .km-table label {
+  flex: 0 0 auto;
+}
+@media (max-width: 760px) {
+  .v2[data-section="kmers"] #workspace > .km-row {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  .v2[data-section="kmers"] #workspace > .km-row > :is(label:first-child, button) {
+    grid-column: 1 / -1;
+  }
+}

@@ -78,6 +78,7 @@
   const routes = {
     genomes: "Genomes",
     samples: "My samples",
+    kmers: "K-mers",
     analysis: "Analysis",
     comparison: "Comparison",
     settings: "Settings",
@@ -692,6 +693,7 @@
           ),
         ),
       ),
+      link("K-mers", "kmers/" + s.id + "/" + s.version),
       button("Export element list", () => exportRows(s)),
     );
     content.append(
@@ -958,6 +960,231 @@
       output,
     );
   }
+  let liveToken;
+  M.register("sampleSpectrum", "spectrum", (args) =>
+    app.request("sampleSpectrum", args),
+  );
+  async function kmerPage(id, version, token) {
+    const list = await M.list();
+    if (
+      id &&
+      version &&
+      !list.some((h) => h.id === id && h.version === +version)
+    ) {
+      const old = await M.open(id, +version);
+      if (old) list.unshift(old);
+      else throw Error("Sample revision unavailable");
+    }
+    if (token !== epoch) return;
+    content.append(
+      title("K-mers"),
+      note(
+        "One pooled spectrum. Overlapping elements count independently. Ambiguities and segment boundaries interrupt a word.",
+      ),
+    );
+    if (!list.length) {
+      content.append(
+        note("Save a selection from Sequences or Genes to begin."),
+        link("Genomes", "genomes"),
+      );
+      return;
+    }
+    const key = (h) => h.id + "/" + h.version;
+    const sample = select(
+      "Sample",
+      list.map((h) => [
+        key(h),
+        h.name + " · v" + h.version + " · " + fmt(h.stats.n),
+      ]),
+      id ? id + "/" + version : key(list[0]),
+    );
+    const k = select(
+      "k",
+      Array.from({ length: 12 }, (_, i) => [i + 1, String(i + 1)]),
+      4,
+    );
+    const strand = select(
+      "Orientation",
+      [
+        ["reference", "Reference"],
+        ["feature", "Feature strand (5′→3′)"],
+      ],
+      "reference",
+    );
+    const summary = note(""),
+      output = node("section");
+    const chosen = () => list.find((h) => key(h) === sample.value);
+    function reset() {
+      closeLive();
+      output.replaceChildren();
+      const s = chosen();
+      strand.options[1].disabled = s.kind !== "genes";
+      if (s.kind !== "genes") strand.value = "reference";
+      summary.textContent = [
+        s.genome,
+        M.types[s.kind].label,
+        fmt(s.stats.n) + " elements",
+        !s.stats.n ? "Empty sample" : null,
+        s.kind === "sequences"
+          ? "Reference sequences have no feature strand"
+          : null,
+        s.annotationQuality?.some((q) => q.excluded_records)
+          ? "Partial annotation"
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      run.disabled = !s.stats.n;
+    }
+    const run = button(
+      "Calculate spectrum",
+      async () => {
+        reset();
+        const s = chosen(),
+          job = (liveToken = crypto.randomUUID());
+        for (const control of [sample, k, strand, run]) control.disabled = true;
+        try {
+          const result = await M.modules
+            .get("sampleSpectrum")
+            .compute({
+              id: s.id,
+              version: s.version,
+              k: +k.value,
+              orientation: strand.value,
+              token: job,
+            });
+          if (liveToken !== job) return;
+          spectrumView(output, result, job);
+        } finally {
+          for (const control of [sample, k, strand, run])
+            control.disabled = false;
+        }
+      },
+      true,
+    );
+    sample.onchange = k.onchange = strand.onchange = reset;
+    content.append(
+      div(
+        field("Sample", sample),
+        field("k", k),
+        field("Orientation", strand),
+        run,
+      ),
+      summary,
+      output,
+    );
+    reset();
+  }
+  function closeLive() {
+    if (liveToken)
+      app.client.call("closeSpectrum", { token: liveToken }).catch(fail);
+    liveToken = null;
+  }
+  function spectrumView(output, { metadata: m, rows }, token) {
+    const grid = node("div", null, "km-metrics"),
+      t = m.timings;
+    for (const [label, value] of Object.entries({
+      "Elements used": m.elements,
+      Bases: m.bases,
+      "Eligible starts": m.starts,
+      Detected: m.detected,
+      Absent: m.absent,
+      "Worker time": (t.total_ms / 1000).toFixed(3) + " s",
+    })) {
+      const cell = node("div");
+      cell.append(
+        node("small", label),
+        node("strong", typeof value === "number" ? fmt(value) : value),
+      );
+      grid.append(cell);
+    }
+    output.append(grid);
+    if (m.skipped)
+      output.append(
+        note(fmt(m.skipped) + " elements excluded for unknown strand."),
+      );
+    output.append(
+      note(
+        "Frequency = count / eligible starts. " +
+          (!m.starts ? "No eligible starts. Frequencies are undefined." : ""),
+      ),
+      details(
+        "Timing details",
+        note(
+          "Preparation " +
+            t.prepare_ms.toFixed(1) +
+            " ms · Core " +
+            t.compute_ms.toFixed(1) +
+            " ms · Summary " +
+            (t.summary_ms || 0).toFixed(1) +
+            " ms",
+        ),
+      ),
+    );
+    const box = node("div", null, "km-table"),
+      wrap = node("div", null, "km-scroll"),
+      table = node("table");
+    const total = Math.ceil(m.possible / 50),
+      number = input("Page", 1, "number");
+    number.min = 1;
+    number.max = total;
+    number.style.width = "8em";
+    let page = 1;
+    const prev = button("Previous", () => change(page - 1)),
+      next = button("Next", () => change(page + 1));
+    async function change(n) {
+      if (!Number.isInteger(n) || n < 1 || n > total) {
+        number.value = page;
+        throw Error("Enter a page between 1 and " + total);
+      }
+      const data = await app.request("samplePage", {
+        token,
+        offset: (n - 1) * 50,
+      });
+      if (token === liveToken) paint(data, n);
+    }
+    function paint(data, n) {
+      number.value = page = n;
+      prev.disabled = n === 1;
+      next.disabled = n === total;
+      table.replaceChildren();
+      const header = table.createTHead().insertRow(),
+        body = table.createTBody();
+      header.append(
+        node("th", "K-mer"),
+        node("th", "Count"),
+        node("th", "Frequency"),
+      );
+      for (const [word, count, freq] of data) {
+        const row = body.insertRow();
+        row.insertCell().textContent = word;
+        for (const v of [
+          fmt(count),
+          freq == null ? "NA" : String(+freq.toPrecision(7)),
+        ]) {
+          const cell = row.insertCell();
+          cell.className = "km-number";
+          cell.textContent = v;
+        }
+      }
+      wrap.scrollTop = 0;
+    }
+    wrap.append(table);
+    box.append(
+      div(
+        prev,
+        field("Page of " + fmt(total), number),
+        button("Go", () => change(+number.value)),
+        next,
+        button("Export full TSV", () =>
+          app.exportResult({ kind: "sample-spectrum", token, format: "tsv" }),
+        ),
+      ),
+      wrap,
+    );
+    output.append(box);
+    paint(rows, 1);
+  }
   function annotationStats(d) {
     const reports = (d.annotationReports || []).filter(
       (r) => !["Import failed", "Import cancelled"].includes(r.status),
@@ -1063,6 +1290,7 @@
     area.append(link(d.name, genomePath("overview", d)), picker);
   }
   async function route() {
+    closeLive();
     const token = ++epoch;
     const [page = "genomes", id, kind] = (
       location.hash.slice(1) || "genomes"
@@ -1110,6 +1338,7 @@
           importPanel.open = true;
         return;
       }
+      if (page === "kmers") return await kmerPage(id, kind, token);
       if (page === "settings") {
         content.append(
           title("Settings"),

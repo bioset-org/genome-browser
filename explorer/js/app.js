@@ -239,6 +239,7 @@
       "load",
       "annotate",
       "geneCatalog",
+      "sampleSpectrum",
       "run",
       "elements",
       "comparison",
@@ -1650,7 +1651,7 @@
         client,
         {
           ...args,
-          normalization: S.context.normalization,
+          normalization: S.context?.normalization,
           context: structuredClone(S.context),
         },
         {
@@ -3697,7 +3698,7 @@
     }
   };
   if (document.body.classList.contains("v2"))
-    Object.assign(window.KmeromicsExplorer, { load, syncControls, render, refreshLibrary, request, annotationPanel });
+    Object.assign(window.KmeromicsExplorer, { load, syncControls, render, refreshLibrary, request, annotationPanel, exportResult });
   else refreshLibrary();
   if (location.protocol !== "file:" && navigator.serviceWorker) {
     navigator.serviceWorker

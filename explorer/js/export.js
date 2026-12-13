@@ -56,7 +56,33 @@
         pending = "";
       }
     };
-    if (kind === "annotation-quality") {
+    if (kind === "sample-spectrum") {
+      metadata = E.liveSpectrum(args.token).metadata;
+      await write(
+        "# metadata=" + JSON.stringify(metadata) + "\nkmer\tcount\tfrequency\n",
+      );
+      for (let offset = 0; offset < metadata.possible; offset += 256) {
+        const batch = E.samplePage({ token: args.token, offset, limit: 256 });
+        await write(
+          batch
+            .map(([word, n, f]) => word + "\t" + n + "\t" + (f ?? "NA") + "\n")
+            .join(""),
+        );
+        rows += batch.length;
+        if (!(offset % 65536)) {
+          task.progress({
+            phase: "Exporting spectrum",
+            unit: "words",
+            done: rows,
+            total: metadata.possible,
+          });
+          await E.tick();
+          task.signal.throwIfAborted();
+        }
+      }
+      if (pending) await send(pending);
+      return { rows, bytes, metadata, format, complete: true };
+    } else if (kind === "annotation-quality") {
       const source = this.source(args.sourceId),
         report = (
           source.localMeta?.annotationReports ||
