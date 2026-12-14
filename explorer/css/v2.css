@@ -570,3 +570,15 @@
     flex: 0 0 auto;
   }
 }
+
+#workspace .refseq { margin: 12px 0; overflow-wrap: anywhere; }
+.refseq form, .refseq article { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.refseq form[hidden], .refseq button[hidden] { display:none; }
+.refseq input[type="search"], .refseq article > div { flex:1 1 185px; min-width:0; }
+.refseq article { border-top:1px solid #dbe4df; padding:10px 0; }
+.refseq article p { margin:3px 0 0; }
+.refseq label { display:flex; gap:8px; align-items:center; }
+.refseq input[type="checkbox"] { width:20px; height:20px; }
+#workspace details.refseq { width:100%; scroll-margin-top:85px; }
+#workspace .refseq label { flex-direction:row; gap:8px; margin-block:12px; }
+#workspace .refseq .operation-feedback { overflow-wrap:anywhere; }

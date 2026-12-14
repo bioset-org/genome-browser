@@ -92,6 +92,8 @@ async function handle(method, args, task) {
       return source.descriptor();
     }
     case "load":
+      if (args.kind === "refseq")
+        return Explorer.importRefSeq(service, args, task);
       return service.load(args, task);
     case "annotationIssues":
       return Explorer.annotationIssues(

@@ -415,6 +415,7 @@
           }),
         ),
         prepared: true,
+        refseq: this.localMeta.refseq,
         localId: this.localId,
         organism: this.localMeta.organism || "",
         localBytes: this.localMeta.bytes,
@@ -492,6 +493,7 @@
           name: spec.name || spec.file.name,
           assembly: spec.assembly || "User supplied; assembly unspecified",
           organism: spec.organism || "",
+          refseq: spec.refseq,
           originalFileName: spec.file.name,
           originalBytes: spec.file.size,
           importedAt: new Date().toISOString(),
@@ -661,7 +663,7 @@ Explorer.remoteFile = async function (url, signal) {
     "FASTA URL must use HTTP or HTTPS",
   );
   let initial = await fetch(parsed, { signal });
-  Explorer.assert(initial.ok, "FASTA URL returned HTTP " + initial.status);
+  Explorer.assert(initial.ok, "Source URL returned HTTP " + initial.status);
   const encoding = initial.headers.get("Content-Encoding") || "",
     file = {
       name:
@@ -698,7 +700,7 @@ Explorer.remoteFile = async function (url, signal) {
                 });
               Explorer.assert(
                 response.ok,
-                "FASTA URL returned HTTP " + response.status,
+                "Source URL returned HTTP " + response.status,
               );
               if (a !== undefined && response.status !== 206) skip = a;
               reader = response.body.getReader();
@@ -730,7 +732,7 @@ Explorer.remoteFile = async function (url, signal) {
           } catch (e) {
             c.error(
               Error(
-                "Cannot read FASTA URL. Check CORS/access permissions or download the file and load it locally. " +
+                "Cannot read source URL. Check CORS/access permissions or download the file and load it locally. " +
                   e.message,
               ),
             );

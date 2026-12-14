@@ -1789,15 +1789,10 @@
     );
     if (m.missing)
       output.append(
-        note(
-          fmt(m.missing) +
-            " excluded without a resolved segment chain.",
-        ),
+        note(fmt(m.missing) + " excluded without a resolved segment chain."),
       );
     if (m.skipped)
-      output.append(
-        note(fmt(m.skipped) + " excluded for unknown strand."),
-      );
+      output.append(note(fmt(m.skipped) + " excluded for unknown strand."));
     output.append(
       note(
         "Frequency = count / eligible starts. " +
@@ -2108,6 +2103,21 @@
     content.append(
       title(d.name),
       note([d.organism, d.assembly].filter(Boolean).join(" · ")),
+      ...(d.refseq
+        ? [
+            details(
+              "NCBI RefSeq source",
+              note(d.refseq.fasta),
+              ...(d.annotationFiles?.some(
+                (f) =>
+                  f.name === decodeURIComponent(d.refseq.gff.split("/").at(-1)),
+              )
+                ? [note(d.refseq.gff)]
+                : []),
+              note(d.annotationReports?.at(-1)?.status || "Sequence only"),
+            ),
+          ]
+        : []),
       report(M.stats(d.records)),
       annotationStats(d),
       div(
@@ -2200,7 +2210,10 @@
     window.scrollTo(0, 0);
     try {
       if (page === "genomes") {
-        content.append(title("Genomes"));
+        content.append(
+          title("Genomes"),
+          Explorer.refseqPanel(app, { node, button, note, div, field }),
+        );
         if (source())
           content.append(
             div(
@@ -2313,6 +2326,12 @@
           if (catalog?.key === d.fingerprint && catalog.kind === k)
             return catalog.data;
           const key = d.fingerprint + "/" + k;
+          // A rapid route change can arrive while a different parent is loading.
+          // Let the foreground slot clear before starting the next projection.
+          if (pendingCatalog && pendingCatalog.key !== key) {
+            await pendingCatalog.promise.catch(() => {});
+            if (token !== epoch) throw new DOMException("Superseded", "AbortError");
+          }
           if (pendingCatalog?.key !== key) {
             if (k === kind) catalog = null;
             const pending = { key };
@@ -2407,7 +2426,7 @@
     },
   });
   document.querySelector("footer").textContent =
-    "KMeromics v2 · Phase 3.1 preview · Explorer 0.3.3 · Zero-based, half-open coordinates";
+    "KMeromics v2 · Phase 3.2 preview · Explorer 0.3.3 · Zero-based, half-open coordinates";
   $("dataset-select").addEventListener("change", () => {
     area.replaceChildren();
     genomeMenu(source(), "overview");
